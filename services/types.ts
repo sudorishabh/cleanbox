@@ -9,6 +9,7 @@ import type {
   FollowUp,
   ID,
   Meeting,
+  OutgoingEmail,
   Provider,
   ReplyTone,
   Rsvp,
@@ -38,6 +39,8 @@ export interface EmailService {
   /** Turns natural language into structured filters. */
   parseSearch(text: string): Promise<ThreadFilter>;
   unsubscribe(threadId: ID): Promise<void>;
+  /** Phase 1 never sends real mail; the mock records it on the thread. */
+  send(email: OutgoingEmail): Promise<{ threadId?: ID; scheduledFor?: string }>;
 }
 
 export interface SyncProgress {

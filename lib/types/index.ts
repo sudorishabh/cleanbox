@@ -176,6 +176,20 @@ export interface CategoryCorrection {
   to: { kind: "status"; value: ActionStatus } | { kind: "type"; value: EmailType | null };
 }
 
+/** An email the user is sending (or scheduling). */
+export interface OutgoingEmail {
+  accountId: ID;
+  threadId?: ID;
+  to: string[];
+  cc?: string[];
+  subject: string;
+  bodyText: string;
+  /** Send later instead of now. */
+  scheduledFor?: ISODateString;
+  /** "Remind me if no reply in N days." */
+  remindAfterDays?: number;
+}
+
 // ---------- Follow-ups ----------
 export type FollowUpState = "pending" | "due" | "resolved";
 

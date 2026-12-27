@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { Composer } from "@/components/composer/composer";
 import { useAccountStore } from "@/stores/account-store";
 import { useInboxStore } from "@/stores/inbox-store";
 import { useSettingsStore } from "@/stores/settings-store";
@@ -63,6 +64,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {ready ? children : <ShellLoading />}
         </main>
       </div>
+      {ready && <Composer />}
     </div>
   );
 }

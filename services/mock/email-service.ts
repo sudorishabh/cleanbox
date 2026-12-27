@@ -1,8 +1,9 @@
+import { addDays } from "date-fns";
 import { computeCounts, matchesFilter, sortThreads } from "@/lib/filters";
 import { parseNaturalLanguage } from "@/lib/nl-search";
 import type { Thread } from "@/lib/types";
 import type { EmailService } from "../types";
-import { findThread, getDb, visibleThreads } from "./db";
+import { findAccount, findThread, getDb, visibleThreads } from "./db";
 import { simulate } from "./simulate";
 
 const PRIORITY_SCORE = { high: 85, medium: 50, low: 15 } as const;
@@ -100,6 +101,56 @@ export const mockEmailService: EmailService = {
         return parseNaturalLanguage(text, { now: new Date(), accountAliases: aliases });
       },
       { latency: 450 },
+    );
+  },
+
+  send(email) {
+    return simulate(
+      () => {
+        if (!email.threadId) return { scheduledFor: email.scheduledFor };
+        const db = getDb();
+        const thread = findThread(email.threadId);
+        const account = findAccount(email.accountId);
+        const now = new Date();
+        const sentAt = email.scheduledFor ?? now.toISOString();
+        const recipients = email.to.map((address) => {
+          const known = thread.participants.find((p) => p.email === address);
+          return known ?? { name: address.split("@")[0], email: address };
+        });
+        thread.messages.push({
+          id: `${thread.id}-m${thread.messages.length}`,
+          threadId: thread.id,
+          from: { name: "Alex Morgan", email: account.email },
+          to: recipients,
+          sentAt,
+          bodyText: email.bodyText,
+          attachments: [],
+          isFromMe: true,
+        });
+        thread.lastMessageAt = sentAt;
+        thread.snippet = email.bodyText.replace(/\s+/g, " ").slice(0, 160);
+        thread.unread = false;
+        thread.status = email.remindAfterDays ? "waiting" : "done";
+        if (email.remindAfterDays && recipients[0]) {
+          const id = `fu-${thread.id}`;
+          db.followUps = [
+            ...db.followUps.filter((f) => f.id !== id),
+            {
+              id,
+              threadId: thread.id,
+              accountId: thread.accountId,
+              state: "pending",
+              createdAt: sentAt,
+              dueAt: addDays(new Date(sentAt), email.remindAfterDays).toISOString(),
+              waitingOn: recipients[0],
+              suggestedNudge: `Hi ${recipients[0].name.split(" ")[0]},\n\nFollowing up on my note below. Any update?\n\nThanks,\nAlex`,
+            },
+          ];
+          thread.followUpId = id;
+        }
+        return { threadId: thread.id, scheduledFor: email.scheduledFor };
+      },
+      { latency: 700 },
     );
   },
 
