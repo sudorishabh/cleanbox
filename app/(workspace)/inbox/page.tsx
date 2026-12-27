@@ -1,7 +1,13 @@
-import type { Metadata } from "next";
-
-export const metadata: Metadata = { title: "Inbox" };
+import { Mail } from "lucide-react";
+import { EmptyState } from "@/components/common/states";
 
 export default function InboxPage() {
-  return <div className="p-6 text-sm text-muted-foreground">Inbox is being built.</div>;
+  return (
+    <EmptyState
+      className="flex-1"
+      icon={Mail}
+      title="Pick an email to read"
+      description="Use J and K to move through the list and Enter to open."
+    />
+  );
 }

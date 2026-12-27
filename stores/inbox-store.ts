@@ -70,7 +70,7 @@ export const useInboxStore = create<InboxState>((set, get) => ({
         threads,
         status: "ready",
         selectedIds: s.selectedIds.filter((x) => visible.has(x)),
-        focusedId: s.focusedId && visible.has(s.focusedId) ? s.focusedId : (threads[0]?.id ?? null),
+        focusedId: s.focusedId && visible.has(s.focusedId) ? s.focusedId : null,
       }));
     } catch (e) {
       if (id !== requestId) return;

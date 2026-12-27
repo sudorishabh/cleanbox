@@ -1,5 +1,6 @@
 "use client";
 
+import { Suspense } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -18,8 +19,7 @@ function useBadge(href: string) {
   return 0;
 }
 
-function RailLink({ item }: { item: NavItem }) {
-  const pathname = usePathname();
+function RailLink({ item, pathname }: { item: NavItem; pathname: string }) {
   const active = isActive(pathname, item.href);
   const badge = useBadge(item.href);
   const Icon = item.icon;
@@ -51,6 +51,23 @@ function RailLink({ item }: { item: NavItem }) {
   );
 }
 
+function RailLinks({ items, pathname }: { items: NavItem[]; pathname: string }) {
+  return items.map((item) => <RailLink key={item.href} item={item} pathname={pathname} />);
+}
+
+/** Reads the URL, so it sits in Suspense; the fallback is the same rail with nothing highlighted. */
+function ActiveRailLinks({ items }: { items: NavItem[] }) {
+  return <RailLinks items={items} pathname={usePathname()} />;
+}
+
+function Rail({ items }: { items: NavItem[] }) {
+  return (
+    <Suspense fallback={<RailLinks items={items} pathname="" />}>
+      <ActiveRailLinks items={items} />
+    </Suspense>
+  );
+}
+
 /** Slim desktop rail: the inbox needs the horizontal space for its three panes. */
 export function AppRail() {
   return (
@@ -61,12 +78,10 @@ export function AppRail() {
       <Link href="/dashboard" aria-label="Clearbox home" className="mb-3 rounded-lg">
         <LogoMark className="size-7" />
       </Link>
-      {PRIMARY_NAV.map((item) => (
-        <RailLink key={item.href} item={item} />
-      ))}
+      <Rail items={PRIMARY_NAV} />
       <div className="mt-auto flex flex-col items-center gap-1">
         <ThemeToggle />
-        <RailLink item={SETTINGS_NAV} />
+        <Rail items={[SETTINGS_NAV]} />
       </div>
     </nav>
   );
@@ -74,7 +89,18 @@ export function AppRail() {
 
 /** Full-width nav list used inside the mobile drawer. */
 export function DrawerNav({ onNavigate }: { onNavigate?: () => void }) {
-  const pathname = usePathname();
+  return (
+    <Suspense fallback={<DrawerNavList pathname="" onNavigate={onNavigate} />}>
+      <ActiveDrawerNav onNavigate={onNavigate} />
+    </Suspense>
+  );
+}
+
+function ActiveDrawerNav({ onNavigate }: { onNavigate?: () => void }) {
+  return <DrawerNavList pathname={usePathname()} onNavigate={onNavigate} />;
+}
+
+function DrawerNavList({ pathname, onNavigate }: { pathname: string; onNavigate?: () => void }) {
   return (
     <nav aria-label="Main" className="flex flex-col gap-1 p-3">
       <Wordmark className="mb-4 px-2" />
