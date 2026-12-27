@@ -2,9 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { replyDraft } from "@/lib/compose";
 import { SNOOZE_PRESETS } from "@/lib/snooze";
 import { useHotkeys } from "@/hooks/use-hotkeys";
 import { useInboxFilter } from "@/hooks/use-inbox-filter";
+import { useInboxNavigation } from "@/hooks/use-inbox-navigation";
 import { useThreadActions } from "@/hooks/use-thread-actions";
 import { useInboxStore } from "@/stores/inbox-store";
 import { useUiStore } from "@/stores/ui-store";
@@ -16,7 +18,8 @@ import { useUiStore } from "@/stores/ui-store";
  */
 export function InboxHotkeys() {
   const router = useRouter();
-  const { threadHref, listHref, threadId } = useInboxFilter();
+  const { threadHref, threadId } = useInboxFilter();
+  const { move, advanceAfter, close } = useInboxNavigation();
   const actions = useThreadActions();
   const openComposer = useUiStore((s) => s.openComposer);
 
@@ -25,27 +28,6 @@ export function InboxHotkeys() {
     if (selectedIds.length) return selectedIds;
     const id = threadId ?? focusedId;
     return id ? [id] : [];
-  };
-
-  const move = (delta: 1 | -1) => {
-    const { threads, focusedId, setFocused } = useInboxStore.getState();
-    if (!threads.length) return;
-    const current = threads.findIndex((t) => t.id === (threadId ?? focusedId));
-    const next = threads[Math.min(threads.length - 1, Math.max(0, current + delta))] ?? threads[0];
-    setFocused(next.id);
-    // When reading, j/k step through emails like Superhuman.
-    if (threadId) router.replace(threadHref(next.id), { scroll: false });
-  };
-
-  /** After an email leaves the list, keep reading the next one. */
-  const advanceAfter = (ids: string[]) => {
-    if (!threadId || !ids.includes(threadId)) return;
-    const { threads } = useInboxStore.getState();
-    const index = threads.findIndex((t) => t.id === threadId);
-    const remaining = (t: { id: string }) => !ids.includes(t.id);
-    const next =
-      threads.slice(index + 1).find(remaining) ?? threads.slice(0, index).reverse().find(remaining);
-    router.replace(next ? threadHref(next.id) : listHref, { scroll: false });
   };
 
   useHotkeys({
@@ -79,21 +61,15 @@ export function InboxHotkeys() {
     },
     r: () => {
       const [id] = targets();
-      const thread = useInboxStore.getState().threads.find((t) => t.id === id) ?? useInboxStore.getState().activeThread;
-      if (!thread) return toast("Open an email to reply");
-      const last = thread.messages[thread.messages.length - 1];
-      openComposer({
-        mode: "reply",
-        threadId: thread.id,
-        accountId: thread.accountId,
-        to: last.isFromMe ? last.to.map((p) => p.email).join(", ") : last.from.email,
-        subject: thread.subject.startsWith("Re:") ? thread.subject : `Re: ${thread.subject}`,
-      });
+      const { threads, activeThread } = useInboxStore.getState();
+      const thread = threads.find((t) => t.id === id) ?? activeThread;
+      if (!thread) return void toast("Open an email to reply");
+      openComposer(replyDraft(thread));
     },
     escape: () => {
       const { selectedIds, clearSelection } = useInboxStore.getState();
       if (selectedIds.length) clearSelection();
-      else if (threadId) router.push(listHref, { scroll: false });
+      else if (threadId) close();
     },
   });
 

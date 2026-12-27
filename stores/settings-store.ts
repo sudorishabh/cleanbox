@@ -1,6 +1,7 @@
 "use client";
 
 import { create } from "zustand";
+import { useShallow } from "zustand/react/shallow";
 import { defaultCategories } from "@/lib/categories";
 import type { ActionStatus, Category, EmailType, Rule, Settings } from "@/lib/types";
 import { DEFAULT_SETTINGS, settingsService, type SettingsSnapshot } from "@/services";
@@ -47,5 +48,5 @@ export function useCategory(kind: Category["kind"], key: string): Category | und
 }
 
 export function useLabels() {
-  return useSettingsStore((s) => s.categories.filter((c) => c.kind === "label"));
+  return useSettingsStore(useShallow((s) => s.categories.filter((c) => c.kind === "label")));
 }

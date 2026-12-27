@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDistanceToNowStrict } from "date-fns";
 import { formatListTime, formatRelative } from "@/lib/dates";
 import { useNow } from "@/hooks/use-now";
 
@@ -18,6 +19,16 @@ export function RelativeTime({ iso, className }: { iso: string; className?: stri
   return (
     <time dateTime={iso} className={className}>
       {now ? formatRelative(iso) : ""}
+    </time>
+  );
+}
+
+/** Elapsed time without a suffix: "7 days". */
+export function TimeSince({ iso, className }: { iso: string; className?: string }) {
+  const now = useNow();
+  return (
+    <time dateTime={iso} className={className}>
+      {now ? formatDistanceToNowStrict(new Date(iso)) : ""}
     </time>
   );
 }
