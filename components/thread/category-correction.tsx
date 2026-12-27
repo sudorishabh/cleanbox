@@ -86,8 +86,9 @@ export function CategoryCorrection({ thread }: { thread: Thread }) {
             size="xs"
             variant="ghost"
             onClick={() => {
+              // Confirming is a correction to the same type: it saves and stops asking.
               replaceThread({ ...thread, insights: thread.insights && { ...thread.insights, categoryConfidence: 1 } });
-              learned();
+              void correct(type);
             }}
           >
             Yes

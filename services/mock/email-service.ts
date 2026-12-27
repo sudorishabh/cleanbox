@@ -3,7 +3,7 @@ import { computeCounts, matchesFilter, sortThreads } from "@/lib/filters";
 import { parseNaturalLanguage } from "@/lib/nl-search";
 import type { Thread } from "@/lib/types";
 import type { EmailService } from "../types";
-import { findAccount, findThread, getDb, visibleThreads } from "./db";
+import { findAccount, findThread, getDb, persistThreads, visibleThreads } from "./db";
 import { simulate } from "./simulate";
 
 const PRIORITY_SCORE = { high: 85, medium: 50, low: 15 } as const;
@@ -31,8 +31,8 @@ export const mockEmailService: EmailService = {
 
   updateThreads(ids, patch) {
     return simulate(
-      () =>
-        ids.map((id) => {
+      () => {
+        const updated = ids.map((id) => {
           const thread = findThread(id);
           const { priorityLevel, ...rest } = patch;
           Object.assign(thread, rest);
@@ -48,7 +48,10 @@ export const mockEmailService: EmailService = {
             };
           }
           return thread;
-        }),
+        });
+        persistThreads(ids);
+        return updated;
+      },
       { latency: 120 },
     );
   },
@@ -61,6 +64,7 @@ export const mockEmailService: EmailService = {
           const i = db.threads.findIndex((t) => t.id === snap.id);
           if (i >= 0) db.threads[i] = structuredClone(snap) as Thread;
         }
+        persistThreads(snapshots.map((t) => t.id));
       },
       { latency: 80 },
     );
@@ -83,6 +87,7 @@ export const mockEmailService: EmailService = {
         if (correction.to.kind === "status") thread.status = correction.to.value;
         else thread.type = correction.to.value;
         if (thread.insights) thread.insights.categoryConfidence = 1;
+        persistThreads([id]);
         return thread;
       },
       { latency: 200 },
@@ -148,6 +153,7 @@ export const mockEmailService: EmailService = {
           ];
           thread.followUpId = id;
         }
+        persistThreads([thread.id]);
         return { threadId: thread.id, scheduledFor: email.scheduledFor };
       },
       { latency: 700 },
@@ -160,6 +166,7 @@ export const mockEmailService: EmailService = {
         const thread = findThread(threadId);
         thread.status = "done";
         if (thread.insights) thread.insights.unsubscribeSuggested = false;
+        persistThreads([threadId]);
       },
       { latency: 600 },
     );

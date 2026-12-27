@@ -1,5 +1,5 @@
 import type { AccountService } from "../types";
-import { connectedAccounts, findAccount, getDb, persistAccounts } from "./db";
+import { connectedAccounts, findAccount, getDb, persistAccounts, resetDemoData } from "./db";
 import { ServiceError, simulate } from "./simulate";
 
 const SYNC_STEPS = [
@@ -89,6 +89,11 @@ export const mockAccountService: AccountService = {
 
 /** Demo-only helpers that a real backend would not expose. */
 export const mockDevTools = {
+  /** Forgets every change made in the demo. The caller reloads the page so every store starts fresh. */
+  resetDemoData() {
+    return simulate(() => resetDemoData(), { latency: 300 });
+  },
+
   simulateDisconnect(id: string) {
     return simulate(
       () => {

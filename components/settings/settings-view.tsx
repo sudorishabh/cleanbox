@@ -2,6 +2,7 @@
 
 import { AccountsSettings } from "./accounts-settings";
 import { CategoriesSettings } from "./categories-settings";
+import { DemoDataSettings } from "./demo-data-settings";
 import { AiSettings, AppearanceSettings, FollowUpSettings, NotificationSettings } from "./preferences-settings";
 import { RulesSettings } from "./rules-settings";
 
@@ -13,6 +14,7 @@ const SECTIONS = [
   { id: "ai", label: "AI features" },
   { id: "notifications", label: "Notifications" },
   { id: "appearance", label: "Appearance" },
+  { id: "demo-data", label: "Demo data" },
 ];
 
 /** One scrolling page with a jump list; every change saves as you make it. */
@@ -30,7 +32,7 @@ export function SettingsView() {
               </li>
             ))}
           </ul>
-          <p className="mt-4 px-2.5 text-xs text-muted-foreground">Changes save automatically.</p>
+          <p className="mt-4 px-2.5 text-xs text-muted-foreground">Changes save automatically in this browser.</p>
         </nav>
         <div className="min-w-0 flex-1 space-y-10 pb-16">
           <AccountsSettings />
@@ -40,6 +42,7 @@ export function SettingsView() {
           <AiSettings />
           <NotificationSettings />
           <AppearanceSettings />
+          <DemoDataSettings />
         </div>
       </div>
     </div>
