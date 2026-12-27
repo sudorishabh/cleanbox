@@ -3,6 +3,9 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { CommandPalette } from "@/components/command/command-palette";
+import { GlobalHotkeys } from "@/components/command/global-hotkeys";
+import { ShortcutsDialog } from "@/components/command/shortcuts-dialog";
 import { Composer } from "@/components/composer/composer";
 import { useAccountStore } from "@/stores/account-store";
 import { useInboxStore } from "@/stores/inbox-store";
@@ -64,7 +67,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {ready ? children : <ShellLoading />}
         </main>
       </div>
-      {ready && <Composer />}
+      {ready && (
+        <>
+          <Composer />
+          <CommandPalette />
+          <ShortcutsDialog />
+          <GlobalHotkeys />
+        </>
+      )}
     </div>
   );
 }
