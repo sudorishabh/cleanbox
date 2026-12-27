@@ -7,16 +7,10 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { AiBadge } from "@/components/common/ai";
 import { PersonAvatar } from "@/components/common/person-avatar";
+import { RSVP_LABEL } from "@/lib/calendar";
 import type { Meeting, Rsvp } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { calendarService } from "@/services";
-
-const RSVP_LABEL: Record<Rsvp, string> = {
-  accepted: "Going",
-  tentative: "Maybe",
-  declined: "Not going",
-  needs_action: "No response yet",
-};
 
 function when(m: Meeting) {
   const start = new Date(m.start);
@@ -25,9 +19,20 @@ function when(m: Meeting) {
 }
 
 /** A meeting or event the AI pulled out of the email. */
-export function MeetingCard({ meeting: initial }: { meeting: Meeting }) {
-  const [meeting, setMeeting] = useState(initial);
+export function MeetingCard({
+  meeting: initial,
+  onChange,
+}: {
+  meeting: Meeting;
+  /** Called with the saved meeting after an RSVP or calendar add. */
+  onChange?: (meeting: Meeting) => void;
+}) {
+  const [meeting, setLocal] = useState(initial);
   const [busy, setBusy] = useState(false);
+  const setMeeting = (next: Meeting) => {
+    setLocal(next);
+    onChange?.(next);
+  };
   const canceled = meeting.change === "cancellation";
 
   async function addToCalendar() {

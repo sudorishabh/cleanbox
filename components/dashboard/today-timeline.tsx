@@ -6,21 +6,15 @@ import { format, isSameDay } from "date-fns";
 import { CalendarOff } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/common/states";
-import { COLOR_CLASSES, TYPE_DEFAULTS } from "@/lib/categories";
+import { KIND_META } from "@/lib/calendar";
 import { formatDayLabel } from "@/lib/dates";
 import type { Meeting } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useNow } from "@/hooks/use-now";
 import { Section } from "./section";
 
-const KIND_COLOR = {
-  meeting: COLOR_CLASSES[TYPE_DEFAULTS.meeting.color],
-  event: COLOR_CLASSES[TYPE_DEFAULTS.event.color],
-  deadline: COLOR_CLASSES.orange,
-};
-
 function TimelineItem({ meeting, past }: { meeting: Meeting; past: boolean }) {
-  const colors = KIND_COLOR[meeting.kind];
+  const { colors } = KIND_META[meeting.kind];
   return (
     <li className={cn("relative flex gap-3 pb-4 last:pb-0", past && "opacity-55")}>
       <time dateTime={meeting.start} className="w-16 shrink-0 pt-0.5 text-right text-xs text-muted-foreground tabular-nums">
@@ -92,7 +86,7 @@ export function TodayTimeline({ meetings, loading }: { meetings: Meeting[]; load
               {upcoming.map((m) => (
                 <li key={m.id}>
                   <Link href={`/inbox/${m.threadId}`} className="flex items-center gap-2 rounded-md text-sm hover:underline">
-                    <span aria-hidden className={cn("size-2 shrink-0 rounded-full", KIND_COLOR[m.kind].dot)} />
+                    <span aria-hidden className={cn("size-2 shrink-0 rounded-full", KIND_META[m.kind].colors.dot)} />
                     <span className="min-w-0 flex-1 truncate">{m.title}</span>
                     <span className="shrink-0 text-xs text-muted-foreground">
                       {formatDayLabel(m.start, now)}
