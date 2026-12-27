@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { useInboxFilter } from "@/hooks/use-inbox-filter";
 import { useInboxStore } from "@/stores/inbox-store";
 import { FilterSidebar } from "./filter-sidebar";
+import { InboxHotkeys } from "./inbox-hotkeys";
 import { ListToolbar } from "./list-toolbar";
 import { ThreadList } from "./thread-list";
 
@@ -26,6 +27,7 @@ export function InboxView({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-0 flex-1">
+      <InboxHotkeys />
       <aside aria-label="Inbox views" className="hidden w-60 shrink-0 border-r bg-sidebar lg:block">
         <FilterSidebar />
       </aside>
