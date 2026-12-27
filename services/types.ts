@@ -1,0 +1,92 @@
+import type {
+  Account,
+  AccountColor,
+  Category,
+  CategoryCorrection,
+  Counts,
+  DailyBriefing,
+  DailyStat,
+  FollowUp,
+  ID,
+  Meeting,
+  Provider,
+  ReplyTone,
+  Rsvp,
+  Rule,
+  Settings,
+  Thread,
+  ThreadFilter,
+  ThreadPatch,
+} from "@/lib/types";
+
+/**
+ * Service contracts. The UI depends only on these interfaces; Phase 1 ships
+ * mock implementations, and a real API client can implement them later.
+ */
+
+export interface EmailService {
+  getThreads(filter: ThreadFilter): Promise<Thread[]>;
+  getThread(id: ID): Promise<Thread | null>;
+  getCounts(filter?: Pick<ThreadFilter, "accountIds">): Promise<Counts>;
+  /** Applies one patch to many threads and returns them updated. */
+  updateThreads(ids: ID[], patch: ThreadPatch): Promise<Thread[]>;
+  /** Restores earlier snapshots, used by Undo. */
+  restoreThreads(snapshots: Thread[]): Promise<void>;
+  setActionItem(threadId: ID, itemId: ID, done: boolean): Promise<void>;
+  /** Records a user's correction of an AI category so the model can learn. */
+  correctCategory(id: ID, correction: CategoryCorrection): Promise<Thread>;
+  /** Turns natural language into structured filters. */
+  parseSearch(text: string): Promise<ThreadFilter>;
+  unsubscribe(threadId: ID): Promise<void>;
+}
+
+export interface SyncProgress {
+  percent: number;
+  label: string;
+}
+
+export interface AccountService {
+  list(): Promise<Account[]>;
+  /** Mock OAuth: resolves with the newly connected account. */
+  connect(provider: Provider): Promise<Account>;
+  sync(id: ID, onProgress?: (progress: SyncProgress) => void): Promise<Account>;
+  reconnect(id: ID): Promise<Account>;
+  remove(id: ID): Promise<void>;
+  update(id: ID, patch: { color?: AccountColor; displayName?: string }): Promise<Account>;
+}
+
+export type RewriteMode = "rewrite" | "shorten" | "formal" | "friendly" | "grammar";
+
+export interface AiService {
+  getBriefing(): Promise<DailyBriefing>;
+  draftReply(threadId: ID, tone: ReplyTone): Promise<string>;
+  rewrite(text: string, mode: RewriteMode): Promise<string>;
+}
+
+export interface CalendarService {
+  getMeetings(range?: { from: string; to: string }): Promise<Meeting[]>;
+  addToCalendar(id: ID): Promise<Meeting>;
+  rsvp(id: ID, value: Rsvp): Promise<Meeting>;
+}
+
+export interface FollowUpService {
+  list(): Promise<FollowUp[]>;
+  /** "Remind me if no reply in N days." */
+  create(threadId: ID, days: number): Promise<FollowUp>;
+}
+
+export interface StatsService {
+  getWeekly(): Promise<DailyStat[]>;
+}
+
+export interface SettingsSnapshot {
+  settings: Settings;
+  /** Status/type overrides plus custom labels. */
+  categories: Category[];
+  rules: Rule[];
+}
+
+export interface SettingsService {
+  get(): Promise<SettingsSnapshot>;
+  save(snapshot: SettingsSnapshot): Promise<SettingsSnapshot>;
+}

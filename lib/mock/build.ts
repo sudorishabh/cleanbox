@@ -57,7 +57,8 @@ function buildAccounts(now: Date): Account[] {
   ];
 }
 
-function buildLabels(): Category[] {
+/** Custom labels; static, so they do not depend on the current date. */
+export function buildLabels(): Category[] {
   const labels: Array<[string, string, Category["color"], string]> = [
     ["lbl-atlas", "Project Atlas", "indigo", "flag"],
     ["lbl-hiring", "Hiring", "teal", "briefcase"],
