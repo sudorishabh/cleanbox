@@ -13,6 +13,7 @@ import { useSettingsStore } from "@/stores/settings-store";
 import { useUiStore } from "@/stores/ui-store";
 import { AccountBanner } from "./account-banner";
 import { AppRail, DrawerNav } from "./app-nav";
+import { DemoDataBanner } from "./demo-data-banner";
 import { LogoMark } from "./logo";
 import { TopBar } from "./top-bar";
 
@@ -62,6 +63,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </Sheet>
       <div className="flex min-w-0 flex-1 flex-col">
         <TopBar />
+        <DemoDataBanner />
         <AccountBanner />
         <main id="main" className="flex min-h-0 flex-1 flex-col">
           {ready ? children : <ShellLoading />}

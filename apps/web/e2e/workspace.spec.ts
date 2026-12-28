@@ -7,6 +7,12 @@ test.describe("mock workspace", () => {
     await expect(page.getByRole("main")).toBeVisible();
   });
 
+  test("a banner says the mail is demo data @mobile", async ({ page }) => {
+    await connectGmail(page);
+    await page.goto("/inbox");
+    await expect(page.getByRole("note", { name: "Demo data" })).toContainText("samples, not a real mailbox");
+  });
+
   test("opening an email shows it, and marking it done takes it off the list", async ({ page }) => {
     await connectGmail(page);
     await page.goto("/inbox");

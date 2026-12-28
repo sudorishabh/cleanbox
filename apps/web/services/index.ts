@@ -8,6 +8,12 @@ import { apiAuthService } from "./api/auth-service";
 import { mockAuthService } from "./mock/auth-service";
 
 export const authService = USE_MOCK ? mockAuthService : apiAuthService;
+
+/**
+ * True while the mail below is sample data, in either mode. The workspace shows a
+ * "Demo data" banner until Milestone 2 moves the email services to the API.
+ */
+export const SAMPLE_MAIL: boolean = true;
 export { mockAccountService as accountService, mockDevTools as devTools } from "./mock/account-service";
 export { mockAiService as aiService } from "./mock/ai-service";
 export { mockCalendarService as calendarService } from "./mock/calendar-service";
