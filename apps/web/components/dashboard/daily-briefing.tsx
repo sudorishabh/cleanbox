@@ -7,11 +7,28 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { AiBadge } from "@/components/common/ai";
 import { ErrorBanner } from "@/components/common/states";
 import { useAsync } from "@/hooks/use-async";
-import { aiService } from "@/services";
+import { AI_LIVE, aiService } from "@/services";
 import { useSettingsStore } from "@/stores/settings-store";
 
 /** The day's summary, written like a short note rather than a widget. */
 export function DailyBriefing() {
+  return AI_LIVE ? <Briefing /> : <BriefingLater />;
+}
+
+/** With real mail the briefing arrives with AI (Milestone 5), so the space says so plainly. */
+function BriefingLater() {
+  return (
+    <section aria-label="Daily briefing" className="rounded-xl border border-dashed px-5 py-5 md:px-7 md:py-6">
+      <h2 className="font-serif text-[28px] leading-tight tracking-tight md:text-[32px]">{format(new Date(), "EEEE, MMMM d")}.</h2>
+      <p className="mt-3 max-w-[62ch] text-sm text-muted-foreground">
+        Your mail is sorted by what needs you, using Gmail&apos;s own signals. A written briefing of your day appears
+        here once AI sorting is turned on.
+      </p>
+    </section>
+  );
+}
+
+function Briefing() {
   const enabled = useSettingsStore((s) => s.settings.ai.dailyBriefing);
   const briefing = useAsync(() => aiService.getBriefing());
   if (!enabled) return null;

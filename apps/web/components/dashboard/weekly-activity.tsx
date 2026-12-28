@@ -2,12 +2,12 @@
 
 import { useState } from "react";
 import { format, isToday } from "date-fns";
-import { Table2 } from "lucide-react";
+import { BarChart3, Table2 } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts";
 import { Button } from "@/components/ui/button";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ErrorBanner } from "@/components/common/states";
+import { EmptyState, ErrorBanner } from "@/components/common/states";
 import type { DailyStat } from "@/lib/types";
 import { useAsync } from "@/hooks/use-async";
 import { statsService } from "@/services";
@@ -92,6 +92,19 @@ export function WeeklyActivity() {
     return (
       <Section title="This week">
         <ErrorBanner title="Couldn't load activity" message={stats.error} actionLabel="Try again" onAction={stats.reload} />
+      </Section>
+    );
+  }
+
+  if (stats.data.length === 0) {
+    return (
+      <Section title="This week">
+        <EmptyState
+          className="rounded-xl border border-dashed py-10"
+          icon={BarChart3}
+          title="No activity to chart yet"
+          description="Mail received, sent and your response times will show here in a later update."
+        />
       </Section>
     );
   }

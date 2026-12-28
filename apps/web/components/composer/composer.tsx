@@ -21,7 +21,7 @@ import { AccountDot } from "@/components/common/account-dot";
 import { AiBadge } from "@/components/common/ai";
 import { Kbd } from "@/components/common/kbd";
 import { textToHtml } from "@/lib/text";
-import { aiService, emailService, type RewriteMode } from "@/services";
+import { AI_LIVE, aiService, emailService, type RewriteMode } from "@/services";
 import { useHotkeys } from "@/hooks/use-hotkeys";
 import { useAccountStore } from "@/stores/account-store";
 import { useInboxStore } from "@/stores/inbox-store";
@@ -88,11 +88,17 @@ function ComposerForm({ draft, onClose }: { draft: ComposerDraft; onClose: () =>
       return;
     }
     setAiBusy(mode);
-    setPreviousHtml(editor.getHTML());
-    const result = await aiService.rewrite(text, mode);
-    editor.commands.setContent(textToHtml(result));
-    setAiDrafted(true);
-    setAiBusy(null);
+    const before = editor.getHTML();
+    try {
+      const result = await aiService.rewrite(text, mode);
+      setPreviousHtml(before);
+      editor.commands.setContent(textToHtml(result));
+      setAiDrafted(true);
+    } catch (e) {
+      toast.error("Couldn't rewrite it", { description: e instanceof Error ? e.message : undefined });
+    } finally {
+      setAiBusy(null);
+    }
   }
 
   function undoAssist() {
@@ -114,16 +120,23 @@ function ComposerForm({ draft, onClose }: { draft: ComposerDraft; onClose: () =>
     setError(null);
     setSending(true);
     const snapshot: ComposerDraft = { ...draft, accountId, to, subject, body: bodyText(), aiDrafted };
-    await emailService.send({
-      accountId,
-      threadId: draft.threadId,
-      to: recipients,
-      subject,
-      bodyText: snapshot.body,
-      scheduledFor: scheduledFor?.toISOString(),
-      remindAfterDays: remind ? Number(remindDays) : undefined,
-    });
-    setSending(false);
+    try {
+      await emailService.send({
+        accountId,
+        threadId: draft.threadId,
+        to: recipients,
+        subject,
+        bodyText: snapshot.body,
+        scheduledFor: scheduledFor?.toISOString(),
+        remindAfterDays: remind ? Number(remindDays) : undefined,
+      });
+    } catch (e) {
+      // The draft stays open, so nothing typed is lost.
+      setError(e instanceof Error ? e.message : "Couldn't send. Try again.");
+      return;
+    } finally {
+      setSending(false);
+    }
     onClose();
 
     if (draft.threadId) {
@@ -268,20 +281,22 @@ function ComposerForm({ draft, onClose }: { draft: ComposerDraft; onClose: () =>
             </DropdownMenu>
           </div>
 
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button type="button" variant="outline" disabled={!!aiBusy}>
-                <Sparkles className="text-ai" /> {aiBusy ? "Working…" : "AI assist"}
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start">
-              {AI_ACTIONS.map((a) => (
-                <DropdownMenuItem key={a.mode} onSelect={() => void assist(a.mode)}>
-                  {a.label}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
+          {AI_LIVE && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button type="button" variant="outline" disabled={!!aiBusy}>
+                  <Sparkles className="text-ai" /> {aiBusy ? "Working…" : "AI assist"}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start">
+                {AI_ACTIONS.map((a) => (
+                  <DropdownMenuItem key={a.mode} onSelect={() => void assist(a.mode)}>
+                    {a.label}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
 
           <span className="ml-auto hidden items-center gap-1 text-xs text-muted-foreground sm:flex">
             <Kbd>Ctrl</Kbd>

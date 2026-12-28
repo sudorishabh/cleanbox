@@ -21,7 +21,13 @@ export function useThreadActions() {
   const run = useCallback(
     async (ids: ID[], patch: ThreadPatch, message: string, description?: string) => {
       if (!ids.length) return;
-      const snapshots: Thread[] = await applyAction(ids, patch);
+      let snapshots: Thread[];
+      try {
+        snapshots = await applyAction(ids, patch);
+      } catch (e) {
+        toast.error("That change wasn't saved", { description: e instanceof Error ? e.message : "Try again." });
+        return;
+      }
       toast.success(message, {
         description,
         action: {
@@ -59,7 +65,12 @@ export function useThreadActions() {
       run(ids, { unread }, unread ? `Marked ${plural(ids.length)} unread` : `Marked ${plural(ids.length)} read`),
 
     setFollowUp: async (id: ID, days: number) => {
-      await followUpService.create(id, days);
+      try {
+        await followUpService.create(id, days);
+      } catch (e) {
+        toast.error("No reminder was set", { description: e instanceof Error ? e.message : "Try again." });
+        return;
+      }
       await run([id], { status: "waiting" }, `We'll remind you if there's no reply in ${days} ${days === 1 ? "day" : "days"}`);
     },
   };
