@@ -17,7 +17,7 @@ const PROVIDERS: { id: SignInProvider; label: string; mark: string; color: strin
 const ERRORS: Record<string, string> = {
   access_denied: "Sign-in was cancelled. Choose an account to continue.",
   email_in_use:
-    "That email already has a Clearbox account under a different sign-in. Use the provider you signed up with.",
+    "That email already has a Clearbox account under a different sign-in. Sign in the way you did before, then link this one in Settings.",
   provider_not_configured: "That sign-in option isn't set up on this server yet.",
   state_mismatch: "That sign-in link didn't start in this browser. Start again here.",
   state_expired: "That sign-in took too long or was already used. Start again.",

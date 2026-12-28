@@ -27,12 +27,19 @@ import type {
 
 export type SignInProvider = "google" | "microsoft";
 
+/** A provider account that can sign in to this Clearbox account. */
+export interface SignInIdentity {
+  method: SignInProvider;
+  email: string;
+}
+
 /** The person signed in to Clearbox (separate from their connected mailboxes). */
 export interface SessionUser {
   id: ID;
   email: string;
   name: string | null;
   timezone: string;
+  identities: SignInIdentity[];
 }
 
 export interface AuthService {
@@ -40,6 +47,8 @@ export interface AuthService {
   getSession(): Promise<SessionUser | null>;
   /** Where the browser goes to sign in; `next` is the app path to return to. */
   signInUrl(provider: SignInProvider, next?: string): string;
+  /** Starts adding a provider to the signed-in account; resolves to the provider page to open. */
+  startLink(provider: SignInProvider): Promise<string>;
   signOut(): Promise<void>;
 }
 
