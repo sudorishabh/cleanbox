@@ -19,7 +19,7 @@ Needs Node 24, pnpm 11 and Docker.
 
 ```bash
 pnpm install
-pnpm setup            # creates .env and generates the local encryption keys
+pnpm setup:env        # creates .env and generates the local encryption keys
 docker compose up -d  # Postgres 16 and Redis 7
 pnpm db:migrate
 pnpm dev              # web on :3000, API on :4000, worker

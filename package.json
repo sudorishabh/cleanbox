@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "setup": "node scripts/setup-env.mjs",
+    "setup:env": "node scripts/setup-env.mjs",
     "dev": "pnpm --parallel --filter \"./apps/*\" dev",
     "dev:web": "pnpm --filter @clearbox/web dev",
     "build": "pnpm -r build",
