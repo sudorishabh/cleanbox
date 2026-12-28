@@ -144,7 +144,7 @@ export const auditLog = pgTable(
     /** HMAC of the user id (AUDIT_HMAC_KEY): linkable, not identifying. */
     userRef: bytea("user_ref").notNull(),
     action: text("action", {
-      enum: ["user.signup", "mailbox.connect", "mailbox.disconnect", "data.export", "user.delete"],
+      enum: ["user.signup", "identity.link", "mailbox.connect", "mailbox.disconnect", "data.export", "user.delete"],
     }).notNull(),
     mailboxProvider: text("mailbox_provider"),
     createdAt: createdAt(),

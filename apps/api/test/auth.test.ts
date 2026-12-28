@@ -2,6 +2,8 @@ import { schema } from "@clearbox/db";
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT, type JWTPayload } from "jose";
 import { createHash } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import type { OidcIdentity } from "../src/auth/oidc";
+import { AccountConflictError, findOrCreateUser } from "../src/auth/users";
 import { safeRedirectPath } from "../src/routes/auth";
 import { createTestApp, hasServices } from "./helpers";
 
@@ -45,6 +47,8 @@ describe.skipIf(!hasServices)("sign-in with Google and Microsoft (integration)",
   afterAll(() => t?.close());
   beforeEach(async () => {
     tokenRequests = [];
+    // Each test starts under the sign-in rate limit, which lives in Redis.
+    await t.redis.flushdb();
     await t.db.delete(schema.users);
     await t.db.delete(schema.auditLog);
   });
@@ -128,24 +132,99 @@ describe.skipIf(!hasServices)("sign-in with Google and Microsoft (integration)",
     expect(identity).toMatchObject({ method: "microsoft", subject: `${TID}:ms-oid-1` });
   });
 
-  it("refuses a Microsoft sign-in whose email belongs to an existing account", async () => {
+  const sessionOf = (res: { cookies: { name: string; value: string }[] }) =>
+    res.cookies.find((c) => c.name === "cb_session")?.value;
+  const meFor = async (cookie: string) =>
+    (await t.app.inject({ method: "GET", url: "/v1/me", cookies: { cb_session: cookie } })).json().user;
+
+  it("records each identity's email and whether the provider verified it", async () => {
     await signInWith("google", google());
-    const { callback } = await signInWith("microsoft", microsoft());
-    expect(callback.headers.location).toBe("http://localhost:3000/sign-in?error=email_in_use");
-    expect(callback.cookies.find((c) => c.name === "cb_session")).toBeUndefined();
+    await signInWith("microsoft", microsoft({ preferred_username: "alex@other.example", oid: "ms-oid-2" }));
+    const rows = await t.db.select().from(schema.authIdentities);
+    expect(rows.map((r) => [r.method, r.email, r.emailVerified]).sort()).toEqual([
+      ["google", "alex@example.com", true],
+      ["microsoft", "alex@other.example", false],
+    ]);
   });
 
-  it("links a verified Google sign-in to an existing account with that email", async () => {
-    await signInWith("microsoft", microsoft());
-    await signInWith("google", google());
-    expect(await t.db.select().from(schema.users)).toHaveLength(1);
-    expect(await t.db.select().from(schema.authIdentities)).toHaveLength(2);
+  describe("account pre-hijacking, same email at both providers", () => {
+    it("Google first, then Microsoft: the Microsoft sign-in is refused and joins nothing", async () => {
+      const victim = await signInWith("google", google());
+      const attacker = await signInWith("microsoft", microsoft());
+
+      expect(attacker.callback.headers.location).toBe("http://localhost:3000/sign-in?error=email_in_use");
+      expect(sessionOf(attacker.callback)).toBeUndefined();
+      const identities = await t.db.select().from(schema.authIdentities);
+      expect(identities.map((i) => i.method)).toEqual(["google"]);
+      expect((await meFor(sessionOf(victim.callback)!)).email).toBe("alex@example.com");
+    });
+
+    it("Microsoft first, then Google: the Google owner gets a separate account the attacker can't reach", async () => {
+      const attacker = await signInWith("microsoft", microsoft());
+      const victim = await signInWith("google", google());
+
+      expect(victim.callback.headers.location).toBe("http://localhost:3000/inbox");
+      const attackerUser = await meFor(sessionOf(attacker.callback)!);
+      const victimUser = await meFor(sessionOf(victim.callback)!);
+      expect(victimUser.id).not.toBe(attackerUser.id);
+
+      const users = await t.db.select().from(schema.users);
+      expect(users.map((u) => [u.id === victimUser.id, u.emailVerified]).sort()).toEqual([
+        [false, false],
+        [true, true],
+      ]);
+      const identities = await t.db.select().from(schema.authIdentities);
+      expect(identities.find((i) => i.method === "microsoft")!.userId).toBe(attackerUser.id);
+      expect(identities.find((i) => i.method === "google")!.userId).toBe(victimUser.id);
+    });
+
+    it("an unverified Google email joins nothing either", async () => {
+      await signInWith("microsoft", microsoft());
+      const { callback } = await signInWith("google", google({ email_verified: false }));
+      expect(callback.headers.location).toContain("error=email_in_use");
+      expect(await t.db.select().from(schema.users)).toHaveLength(1);
+    });
   });
 
-  it("does not link an unverified Google email", async () => {
-    await signInWith("microsoft", microsoft());
-    const { callback } = await signInWith("google", google({ email_verified: false }));
-    expect(callback.headers.location).toContain("error=email_in_use");
+  describe("the linking rule", () => {
+    const identity = (over: Partial<OidcIdentity> = {}): OidcIdentity => ({
+      method: "microsoft",
+      subject: `${TID}:ms-oid-1`,
+      email: "alex@example.com",
+      emailVerified: true,
+      name: null,
+      ...over,
+    });
+
+    it("joins only when the incoming identity and the account's email are both verified", async () => {
+      await signInWith("google", google());
+      const [owner] = await t.db.select().from(schema.users);
+      const result = await findOrCreateUser(t.db, identity(), t.config.auditHmacKey);
+      expect(result).toEqual({ userId: owner!.id, created: false });
+      const audit = await t.db.select().from(schema.auditLog);
+      expect(audit.map((a) => a.action).sort()).toEqual(["identity.link", "user.signup"]);
+    });
+
+    it("never joins an account whose email came from an unverified identity", async () => {
+      await signInWith("microsoft", microsoft());
+      const result = await findOrCreateUser(t.db, identity({ method: "google", subject: "google-sub-9" }), t.config.auditHmacKey);
+      expect(result.created).toBe(true);
+    });
+
+    it("refuses a second account at the same provider for a verified address", async () => {
+      await signInWith("google", google());
+      await expect(
+        findOrCreateUser(t.db, identity({ method: "google", subject: "google-sub-2" }), t.config.auditHmacKey),
+      ).rejects.toBeInstanceOf(AccountConflictError);
+    });
+
+    it("keeps a known identity on its account when its email changes", async () => {
+      await signInWith("google", google());
+      await signInWith("google", google({ email: "alex@new.example" }));
+      const [row] = await t.db.select().from(schema.authIdentities);
+      expect(row!.email).toBe("alex@new.example");
+      expect(await t.db.select().from(schema.users)).toHaveLength(1);
+    });
   });
 
   it.each([
