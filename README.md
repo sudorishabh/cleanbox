@@ -12,6 +12,7 @@ One inbox for Gmail and Outlook, sorted by what needs you. See
 | `apps/worker` | BullMQ jobs: sync, classification, timers and maintenance. |
 | `packages/db` | Drizzle schema and migrations. |
 | `packages/shared` | Code shared across apps, including the encryption helpers. |
+| `packages/ai` | The only code that talks to OpenAI. For now, the guard that allows only unstored Responses API calls. |
 
 ## Run it locally
 
@@ -39,6 +40,17 @@ To run only the mock demo, with no Docker or API, use `pnpm dev:web`.
 3. Restart `pnpm dev` and open http://localhost:3000.
 
 Signing in asks only for `openid email profile`. Mailbox access is a separate consent, from Milestone 2.
+Until then the inbox shows sample mail, with a "Demo data" banner.
+
+An account is joined automatically only by verified email on both sides, which in practice means
+never. To use both Google and Microsoft, sign in with one and use **Settings → Sign-in → Link**.
+A Microsoft sign-in whose email already has an account is refused with that advice.
+
+### Session secret rotation
+
+Move the current `SESSION_SECRET` to `SESSION_SECRET_PREVIOUS`, set a new `SESSION_SECRET`
+(`pnpm --filter @clearbox/shared gen-key`), and restart. Existing sessions keep working and move to
+the new secret on their next request. Remove `SESSION_SECRET_PREVIOUS` after 30 days.
 
 ## Tests
 

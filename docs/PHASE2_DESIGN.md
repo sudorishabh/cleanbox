@@ -122,6 +122,8 @@ flowchart LR
 - Locally, `localhost:3000` and `localhost:4000` are also same-site.
 - CORS allows only the web origin, with credentials.
 - Mutations need an `X-CSRF-Token` header that matches a token bound to the session, and they also go through an `Origin` check.
+- The cookie name and `Secure` flag come from config (`COOKIE_SECURE`), never from the request's protocol, so a proxy can't downgrade them. With it on, the session cookie is `__Host-cb_session` and the sign-in state cookie is `__Secure-cb_oauth_state`. It defaults to on in production, and the API refuses to start in production if it is turned off. Locally it can be off, which names the cookie `cb_session`.
+- `TRUST_PROXY` says whose `X-Forwarded-For` to believe: `false`, a hop count, or proxy addresses. Rate limits key on the client address, so it is required in production, and `true` (trust every hop, so a client can fake its address) is refused there.
 
 ---
 
@@ -137,24 +139,29 @@ PostgreSQL 16 with Drizzle. Conventions:
 ```sql
 users (
   id              uuid pk,
-  email           citext not null unique,
+  email           citext not null,       -- not unique on its own, see "Account linking"
+  email_verified  boolean not null default false,  -- the account was created from a verified identity
   name            text,
   timezone        text not null default 'UTC',   -- for the morning briefing and timers
   created_at      timestamptz not null default now()
 )
+-- unique (email) where email_verified: at most one account owns a verified address
 
 -- How a user signs in to the app. Stores no provider tokens: sign-in needs none.
 auth_identities (
   id              uuid pk,
   user_id         uuid not null references users on delete cascade,
   method          text not null check (method in ('google','microsoft')),
-  subject         text not null,          -- provider "sub" / "oid"
+  subject         text not null,          -- Google "sub", Microsoft "tid:oid"; identities are keyed by this, never by email
+  email           citext not null,        -- as reported at the last sign-in
+  email_verified  boolean not null,       -- whether the provider vouched for it; always false for Microsoft
   created_at      timestamptz not null default now(),
-  unique (method, subject)
+  unique (method, subject),
+  unique (user_id, method)                -- one Google and one Microsoft sign-in per account
 )
 
 sessions (
-  id_hash         bytea pk,               -- SHA-256 of the cookie value; the raw value is never stored
+  id_hash         bytea pk,               -- HMAC (SESSION_SECRET) of the cookie value; the raw value is never stored
   user_id         uuid not null references users on delete cascade,
   csrf_secret     bytea not null,
   created_at      timestamptz not null default now(),
@@ -164,6 +171,15 @@ sessions (
 ```
 
 Sign-in is Google or Microsoft only (§9, decision 6), so there is no magic-link table and no email-sending service.
+
+**Account linking** closes the pre-hijacking gap, where someone signs up first with another person's address and waits for them to arrive:
+- A known identity (provider + provider user id) signs in to its account. A changed email is recorded but never moves it to another account.
+- A new identity joins an existing account automatically only when both sides are verified: the provider vouches for the incoming address, and the account's address came from a verified identity. Today that never happens in practice, because Microsoft is never treated as verified and a verified account already has its Google identity. The rule is there for any verified provider added later.
+- A verified identity whose address has no verified owner gets its own account, even if an unverified account shows the same address. So an attacker who signs up first through Microsoft with someone else's address gets an empty account of their own, and the real owner signing in with Google is neither blocked nor joined to it.
+- An unverified identity never joins. If its address is already in use, sign-in is refused (`email_in_use`), and the person signs in the usual way and links the provider in Settings.
+- Linking in Settings is the only other way to join: `POST /auth/:method/link` (session and CSRF token) starts it, and the callback finishes it only in the session that started it. An identity already on another account, or a second account at a provider already linked, is refused.
+
+**Rotating `SESSION_SECRET`.** Move the old value to `SESSION_SECRET_PREVIOUS` and set a new one. A session found under the previous secret is re-keyed to the current one on its next request. After 30 days (the sliding lifetime) no unconverted session can still be alive, and the previous secret is removed.
 
 OAuth `state`, the PKCE `code_verifier` and the post-login redirect are kept in Redis with a 10-minute TTL. They are not in Postgres.
 
@@ -481,8 +497,9 @@ All endpoints are under `/v1`, take and return JSON, and validate with schemas f
 | GET | `/auth/google/start` | Redirects to Google with `openid email profile`, PKCE and state |
 | GET | `/auth/google/callback` | Creates or finds the user, sets the session cookie, redirects to the web app |
 | GET | `/auth/microsoft/start` · `/auth/microsoft/callback` | Same flow, with `openid email profile` |
+| POST 🔒✍️ | `/auth/:method/link` | Returns `{url}` for the provider. The shared callback adds the identity to the signed-in account and redirects to Settings (§2, "Account linking"). |
 | POST 🔒✍️ | `/auth/logout` | |
-| GET 🔒 | `/me` | `{user, csrfToken}` |
+| GET 🔒 | `/me` | `{user, identities: [{method, email}], csrfToken}` |
 | DELETE 🔒✍️ | `/me` | Revokes every mailbox token, deletes all data, writes an audit entry |
 | POST 🔒✍️ | `/me/export` | Starts an export job and writes an audit entry. `GET /me/export/:id` downloads it once. |
 
@@ -751,7 +768,8 @@ GPT-6 Astra is not used. Config validation at startup rejects any model id that 
 | Rule | How it's enforced |
 | --- | --- |
 | `store: false` on every request | `LlmProvider` sets it and callers can't override it. A unit test fails if any request is built without it. |
-| No OpenAI Files, Batch, vector stores, Conversations or Assistants (not covered by ZDR) | An ESLint `no-restricted-properties` rule blocks `client.files`, `client.batches`, `client.vectorStores`, `client.conversations` and `client.beta.assistants`. `previous_response_id` is never sent. Every request is self-contained, and all state lives in our database. |
+| No OpenAI Files, Batch, vector stores, Conversations or Assistants (not covered by ZDR) | ESLint: `openai` may be imported only in `packages/ai`, and there `no-restricted-properties` blocks `files`, `uploads`, `batches`, `vectorStores`, `conversations`, `assistants`, `chat` and `completions`, while `no-restricted-syntax` blocks `previous_response_id` and `store: true`. Every request is self-contained, and all state lives in our database. |
+| Responses API only, at runtime too | The client is built with `responsesOnlyFetch` (`packages/ai`, delivered with the M1 review). It lets through only `POST /v1/responses` with `store: false`, and refuses `background`, `file_search` and any `previous_response_id`, `conversation`, `file_id` or `vector_store_ids` at any depth. A blocked call throws before anything is sent, and the error names the rule, never the content. |
 | Never share data with OpenAI for training | Data sharing stays **off** in the OpenAI organization settings. That is a setup step in `docs/setup/openai.md` and a checklist item in M8. Google's Limited Use policy forbids using Gmail data to train non-personalized models. |
 | Retention | Until ZDR is approved, OpenAI's default **30-day abuse-monitoring retention** applies. The privacy policy (§11) says so. |
 | Refusals and truncation | A refusal in the output, or a response with `status: "incomplete"`, means "Unsure" for classification and a clear error for on-demand features. Neither is retried in a loop. |
@@ -999,7 +1017,7 @@ Each fixture is a small JSON thread with its expected status.
 | Logs | Pino structured logs with a redaction allowlist: only ids, counts, durations and error codes. Subjects, previews, addresses, bodies, tokens and prompt text are never logged. OpenAI response ids are logged for support. |
 | Disconnect | Stop the watch, revoke at the provider, then delete the mailbox. Its threads, messages (with subjects and previews), corrections, meetings, scheduled sends and the rest go by cascade, along with its cached bodies. An audit entry is written. |
 | Delete account | Disconnect every mailbox, then delete the user (cascade) and its sessions, and purge its Redis keys. The audit entry keeps only an HMAC reference. |
-| Transport and headers | HTTPS only with HSTS, and `@fastify/helmet` with a strict CSP on the web app. Cookies are `__Host-`-prefixed and set `HttpOnly; Secure; SameSite=Lax`. |
+| Transport and headers | HTTPS only with HSTS, and `@fastify/helmet` with a strict CSP on the web app. In production cookies are `__Host-`-prefixed and set `HttpOnly; Secure; SameSite=Lax`, chosen by config (`COOKIE_SECURE`); the API won't start with them off. `TRUST_PROXY` names the proxies whose forwarded address is believed. |
 | Input | Zod on every route and every job payload. Webhook bodies are size-capped. Email HTML is sanitized before rendering. |
 | Abuse | Rate limits (§3), and an Origin check plus CSRF token on mutations. |
 | Dependencies | `pnpm audit` and GitHub Dependabot in CI, with a lockfile and pinned Node version. |
@@ -1191,6 +1209,8 @@ Draft only: **have it reviewed by a lawyer before publishing.** It will live at 
 | New screens: sign in with Google or Microsoft, a privacy panel, and "Delete account" in Settings. Notifications arrive in M7. | App accounts and deletion |
 | The composer's "Send later" shows the pending send, with Cancel, which keeps the draft. Failures appear as a notification and a banner. | Decision 5 |
 | An "Unsure" chip on threads below the confidence threshold | The brief's low-confidence rule |
+| A "Demo data" banner across the workspace while mail is still sample data (`SAMPLE_MAIL` in `services/index.ts`), in mock and real mode. It goes away when M2 moves mail to the API. | Nobody mistakes sample mail for their own |
+| Settings lists the linked sign-in methods, with "Link Google account" and "Link Microsoft account" | §2, "Account linking" |
 
 ---
 
@@ -1233,7 +1253,7 @@ docker-compose.yml   ← postgres, redis
 | Group | Variables |
 | --- | --- |
 | Core | `NODE_ENV`, `WEB_ORIGIN`, `API_ORIGIN`, `DATABASE_URL`, `REDIS_URL`, `LOG_LEVEL` |
-| Security | `SESSION_SECRET`, `TOKEN_ENCRYPTION_KEYS` (versioned, e.g. `1:base64key`), `TOKEN_ENCRYPTION_ACTIVE_VERSION`, `CONTENT_ENCRYPTION_KEYS`, `CONTENT_ENCRYPTION_ACTIVE_VERSION`, `AUDIT_HMAC_KEY` |
+| Security | `SESSION_SECRET`, `SESSION_SECRET_PREVIOUS` (only during a rotation), `COOKIE_SECURE`, `TRUST_PROXY`, `TOKEN_ENCRYPTION_KEYS` (versioned, e.g. `1:base64key`), `TOKEN_ENCRYPTION_ACTIVE_VERSION`, `CONTENT_ENCRYPTION_KEYS`, `CONTENT_ENCRYPTION_ACTIVE_VERSION`, `AUDIT_HMAC_KEY` |
 | Google | `GOOGLE_LOGIN_CLIENT_ID`, `GOOGLE_LOGIN_CLIENT_SECRET`, `GOOGLE_MAIL_CLIENT_ID`, `GOOGLE_MAIL_CLIENT_SECRET`, `GOOGLE_PUBSUB_TOPIC`, `GOOGLE_PUBSUB_PUSH_AUDIENCE`, `GOOGLE_PUBSUB_PUSH_SERVICE_ACCOUNT` |
 | Microsoft | `MS_CLIENT_ID`, `MS_CLIENT_SECRET`, `MS_TENANT` (`common`) |
 | Webhooks | `PUBLIC_WEBHOOK_BASE_URL` (the tunnel URL locally, the API domain in production) |
