@@ -1,6 +1,6 @@
 # Phase 2 Design — Real backend: Gmail, Outlook and AI
 
-Status: **proposal, awaiting confirmation.** Nothing below is built yet.
+Status: **design confirmed on 2026-12-28, with the decisions in [§9](#9-decisions).** Nothing below is built yet.
 
 This document covers the six items asked for before building starts:
 
@@ -11,8 +11,9 @@ This document covers the six items asked for before building starts:
 5. [AI classification prompt and output schema](#5-ai-pipeline)
 6. [External accounts to create](#8-external-accounts-you-create)
 
-It also covers status detection, security, the frontend changes, and the
-[decisions that need your answer](#9-decisions-needed-before-milestone-1).
+It also covers status detection, security, the [decisions](#9-decisions), the
+[AI eval plan](#10-ai-eval-plan), the [privacy policy draft](#11-privacy-policy-draft) and the
+frontend changes.
 
 ---
 
@@ -26,6 +27,7 @@ It also covers status detection, security, the frontend changes, and the
 | Fastify or Hono | — | **Fastify.** It has mature, maintained plugins for exactly the security checklist: cookies, CSRF, rate limiting, helmet headers and CORS. |
 | Drizzle or Prisma | — | **Drizzle.** It emits plain SQL migrations to check in, handles `bytea` columns for encrypted tokens without workarounds, and has no separate engine binary for the worker. |
 | Status comes from the LLM | — | The LLM answers only *who is expected to respond*. All six statuses are then computed by tested, deterministic code (§6). This keeps "Follow-up Due", "Done" and "Reminder" correct, because they depend on time and user actions the model cannot see. |
+| LLM default was Anthropic Claude | Decided in §9 | **OpenAI only**, through the Responses API with `store: false`. The `LlmProvider` interface stays, so the provider remains swappable. |
 
 ---
 
@@ -57,7 +59,7 @@ flowchart LR
     GRAPH["Microsoft Graph<br/>mail · calendar · webhooks"]
   end
 
-  CLAUDE["Anthropic Claude API"]
+  OPENAI["OpenAI Responses API<br/>store: false"]
 
   WEB -- "HTTPS, session cookie, CSRF header" --> API
   API -- "SSE: thread updates, sync progress" --> WEB
@@ -78,8 +80,8 @@ flowchart LR
   GMAIL -- "users.watch notifications" --> PUBSUB
   PUBSUB -- "push (OIDC-signed)" --> API
   GRAPH -- "change notifications" --> API
-  WORKER -- "classify, summarize, draft" --> CLAUDE
-  API -- "on-demand AI (draft, rewrite, search)" --> CLAUDE
+  WORKER -- "classify, briefing" --> OPENAI
+  API -- "on-demand AI (summary, draft, rewrite, search)" --> OPENAI
 ```
 
 **Responsibilities**
@@ -105,7 +107,7 @@ flowchart LR
 | `sync` | `initial-sync` (paged), `incremental-sync` (from a history cursor or delta link), `full-resync` |
 | `classify` | Classify a thread after a new message; backfill batches for the initial sync |
 | `provider-actions` | Archive, spam, read, star, label or category mirroring, RSVP, add to calendar. Each is idempotent and retried. |
-| `send` | Send now; scheduled send as a delayed job |
+| `send` | Send now; "Send later" sends a provider draft from a delayed job (§9, decision 5) |
 | `timers` | Delayed jobs: follow-up due, snooze wake-up, reminder due |
 | `maintenance` | Repeatable jobs: renew Gmail watches (daily), renew Graph subscriptions (before the 7-day limit), proactive token refresh, the morning briefing (per user time zone), purge expired caches |
 
@@ -145,8 +147,8 @@ users (
 auth_identities (
   id              uuid pk,
   user_id         uuid not null references users on delete cascade,
-  method          text not null check (method in ('google','microsoft','email')),
-  subject         text not null,          -- provider "sub" / "oid", or the email for magic links
+  method          text not null check (method in ('google','microsoft')),
+  subject         text not null,          -- provider "sub" / "oid"
   created_at      timestamptz not null default now(),
   unique (method, subject)
 )
@@ -159,14 +161,9 @@ sessions (
   last_seen_at    timestamptz not null default now(),
   expires_at      timestamptz not null    -- sliding 30 days, absolute 90 days
 )
-
-magic_link_tokens (
-  token_hash      bytea pk,
-  email           citext not null,
-  expires_at      timestamptz not null,   -- 15 minutes
-  used_at         timestamptz
-)
 ```
+
+Sign-in is Google or Microsoft only (§9, decision 6), so there is no magic-link table and no email-sending service.
 
 OAuth `state`, the PKCE `code_verifier` and the post-login redirect are kept in Redis with a 10-minute TTL. They are not in Postgres.
 
@@ -214,8 +211,9 @@ threads (
   user_id             uuid not null references users on delete cascade,
   mailbox_id          uuid not null references mailboxes on delete cascade,
   provider_thread_id  text not null,      -- Gmail threadId / Graph conversationId
-  subject             text not null,
-  snippet             text not null,      -- ≤ 200 chars, provider-generated preview (see §9, Q4)
+  subject_enc         bytea not null,     -- encrypted subject of the latest message (§9, decision 3)
+  preview_enc         bytea not null,     -- encrypted preview of the latest message, ≤ 200 chars
+  content_key_version smallint not null,
   participants        jsonb not null,     -- [{name, email}]
   last_message_at     timestamptz not null,
   last_message_from_me boolean not null,
@@ -239,6 +237,9 @@ messages (
   thread_id           uuid not null references threads on delete cascade,
   provider_message_id text not null,
   internet_message_id text,               -- RFC 5322 Message-ID, for threading replies
+  subject_enc         bytea not null,     -- encrypted subject (§9, decision 3)
+  preview_enc         bytea not null,     -- encrypted provider preview, ≤ 200 chars
+  content_key_version smallint not null,
   from_name           text,
   from_email          citext not null,
   to_recipients       jsonb not null,
@@ -253,9 +254,16 @@ messages (
 )
 ```
 
+**Subject and preview are encrypted per field.**
+- They use AES-256-GCM with their own key ring (`CONTENT_ENCRYPTION_KEYS`), separate from the token keys.
+- Each value has a random 12-byte IV, stored in front of the ciphertext with the auth tag after it.
+- The additional authenticated data is `table:row id:column`, so a value copied to another row or column fails to decrypt.
+- Only the API and worker decrypt, for the rows they return. Postgres never sees plaintext, so subjects can't be searched in SQL. Free-text search goes to the provider instead (§3).
+- Disconnecting a mailbox deletes its threads and messages by cascade, and these values with them.
+
 **Message bodies are not stored in Postgres.**
 - They are fetched from the provider when a thread is opened.
-- They are cached in Redis, encrypted with the same key, for `BODY_CACHE_TTL_SECONDS` (default 15 minutes).
+- They are cached in Redis, encrypted with the content key, for `BODY_CACHE_TTL_SECONDS` (default 15 minutes).
 - Attachments are never downloaded. Their names and sizes come from metadata.
 
 ### Classification and AI results
@@ -328,29 +336,35 @@ follow_ups (
   resolved_at timestamptz
 )
 
--- A user's correction of a category. Becomes a few-shot example for that user only.
+-- A user's correction of a category (§9, decision 4). Used only in that user's prompts.
+-- Stores no subject or preview of its own: those are read from messages when the prompt is built.
 ai_feedback (
   id            uuid pk,
   user_id       uuid not null references users on delete cascade,
-  thread_id     uuid references threads on delete set null,
+  mailbox_id    uuid not null references mailboxes on delete cascade,  -- disconnect removes it
+  message_id    uuid references messages on delete set null,           -- see note below
+  sender_domain text not null,
   field         text not null,            -- status | type
-  from_value    text,
-  to_value      text,
-  example       jsonb not null,           -- {senderDomain, subject, snippet} (see §9, Q5)
+  from_value    text,                     -- the old category
+  to_value      text,                     -- the new category
   created_at    timestamptz not null default now()
 )
 
 ai_usage (
-  user_id         uuid not null references users on delete cascade,
-  day             date not null,
-  feature         text not null,          -- classify | summary | draft | rewrite | search | briefing | nudge
-  model           text not null,
-  requests        int not null default 0,
-  input_tokens    bigint not null default 0,
-  cached_tokens   bigint not null default 0,
-  output_tokens   bigint not null default 0,
+  user_id          uuid not null references users on delete cascade,
+  day              date not null,
+  feature          text not null,         -- classify | summary | smart_replies | draft | rewrite | search | briefing | nudge
+  model            text not null,
+  requests         int not null default 0,
+  input_tokens     bigint not null default 0,
+  cached_tokens    bigint not null default 0,   -- input_tokens_details.cached_tokens
+  output_tokens    bigint not null default 0,   -- includes reasoning tokens
+  reasoning_tokens bigint not null default 0,   -- output_tokens_details.reasoning_tokens
+  latency_ms_total bigint not null default 0,
   primary key (user_id, day, feature, model)
 )
+-- Cost is computed in reports from tokens × the price table in AI_PRICES_JSON, so a price
+-- change doesn't rewrite history.
 
 briefings (
   user_id       uuid not null references users on delete cascade,
@@ -361,6 +375,18 @@ briefings (
 )
 -- Only the last 7 days are kept.
 ```
+
+**Building few-shot examples from corrections**
+- The 20 most recent `ai_feedback` rows for the user are loaded.
+- When `message_id` still points to a message, the example uses that message's decrypted subject and preview.
+- When the message is gone, the example uses the sender domain and the category change only.
+- No query ever reads another user's corrections. A test checks this.
+
+> **Changed from your spec, for your OK:** you asked for `message_id` with *cascade delete*. With
+> cascade, deleting the message would delete the correction too, so the domain-only fallback could
+> never happen. I made `message_id` `ON DELETE SET NULL` so the domain-only example survives. I
+> added `mailbox_id ... ON DELETE CASCADE` so disconnecting the mailbox still deletes every
+> correction from it. If you'd rather drop corrections with their message, it's a one-word change.
 
 ### User configuration and notifications
 
@@ -406,20 +432,24 @@ notifications (
   id          uuid pk,
   user_id     uuid not null references users on delete cascade,
   kind        text not null,      -- follow_up_due | snooze_wake | meeting_change | needs_reply
+                                  -- | send_later_failed | send_later_draft_missing
   thread_id   uuid references threads on delete cascade,
   created_at  timestamptz not null default now(),
   read_at     timestamptz
 )
 
-scheduled_sends (                 -- see §9, Q6
-  id            uuid pk,
-  user_id       uuid not null references users on delete cascade,
-  mailbox_id    uuid not null references mailboxes on delete cascade,
-  payload_ciphertext bytea not null,   -- encrypted OutgoingEmail, deleted once sent
-  payload_iv    bytea not null,
-  key_version   smallint not null,
-  send_at       timestamptz not null,
-  state         text not null      -- scheduled | sent | canceled | failed
+-- "Send later" (§9, decision 5). The message itself lives only as a draft at the provider.
+scheduled_sends (
+  id                uuid pk,
+  user_id           uuid not null references users on delete cascade,
+  mailbox_id        uuid not null references mailboxes on delete cascade,
+  provider_draft_id text not null,     -- Gmail draft id / Graph immutable message id
+  send_at           timestamptz not null,
+  thread_id         uuid references threads on delete set null,  -- to update the thread after sending
+  remind_after_days smallint,          -- "Remind me if no reply in N days"
+  state             text not null,     -- scheduled | sending | sent | canceled | failed
+  attempts          smallint not null default 0,
+  last_error_code   text               -- a ProviderError code, never provider payloads
 )
 
 audit_log (                       -- survives account deletion, holds no content
@@ -451,8 +481,6 @@ All endpoints are under `/v1`, take and return JSON, and validate with schemas f
 | GET | `/auth/google/start` | Redirects to Google with `openid email profile`, PKCE and state |
 | GET | `/auth/google/callback` | Creates or finds the user, sets the session cookie, redirects to the web app |
 | GET | `/auth/microsoft/start` · `/auth/microsoft/callback` | Same flow, with `openid email profile` |
-| POST | `/auth/magic-link` | `{email}`. Always returns 202, so it never reveals whether an account exists. Rate-limited by IP and by email. |
-| GET | `/auth/magic-link/verify?token=` | Single use, expires after 15 minutes |
 | POST 🔒✍️ | `/auth/logout` | |
 | GET 🔒 | `/me` | `{user, csrfToken}` |
 | DELETE 🔒✍️ | `/me` | Revokes every mailbox token, deletes all data, writes an audit entry |
@@ -485,8 +513,16 @@ All endpoints are under `/v1`, take and return JSON, and validate with schemas f
 | POST 🔒✍️ | `/threads/:id/summary` | On demand. Cached until a new message arrives. |
 | POST 🔒✍️ | `/threads/:id/smart-replies` | On demand: three short replies |
 | POST 🔒✍️ | `/search/parse` | `{text}` → `ThreadFilter` (the chips). The LLM only produces the filter. |
-| POST 🔒✍️ | `/messages` | `OutgoingEmail` → `{threadId?, scheduledFor?}` |
-| DELETE 🔒✍️ | `/messages/scheduled/:id` | Cancels a scheduled send |
+| POST 🔒✍️ | `/messages` | `OutgoingEmail` → `{threadId?, scheduledFor?}`. With `scheduledFor`, creates a provider draft and a `scheduled_sends` row instead of sending. |
+| GET 🔒 | `/messages/scheduled` | Pending sends: `{id, sendAt, mailbox}`. The UI fetches the content from the draft. |
+| DELETE 🔒✍️ | `/messages/scheduled/:id` | Cancels the timer and leaves the message in the user's Drafts folder, so nothing they wrote is lost |
+
+**Send later, step by step**
+1. `POST /messages` with `scheduledFor` creates the draft: Gmail `drafts.create`, or a Graph draft (`createReply` for replies). Graph ids are requested as immutable ids, so they survive folder moves.
+2. Only `provider_draft_id`, `send_at` and `mailbox_id` are stored, plus the thread link and the reminder setting. A delayed `send` job is queued for `send_at`.
+3. At `send_at`, the worker sends the draft: Gmail `drafts.send`, or Graph `POST /messages/{id}/send`. If the user edited the draft in Gmail or Outlook meanwhile, the edited version is sent.
+4. **The draft was deleted** (the provider returns not-found): the send is canceled and the user gets a `send_later_draft_missing` notification.
+5. **Sending fails:** retries with exponential backoff, 5 attempts over about 30 minutes. If all fail, the state becomes `failed`, and the user gets a `send_later_failed` notification and an in-app banner. A failure is never silent. An `auth-revoked` error also shows the Reconnect banner.
 
 Free-text search (`ThreadFilter.query`) runs as a provider search (Gmail `q=`, Graph `$search`), because bodies aren't stored. The returned ids are then joined with the database filters.
 
@@ -645,6 +681,10 @@ export interface MailProvider {
   // Writing
   applyAction(ctx: ProviderContext, target: { providerThreadId: string; providerMessageIds: string[] }, action: MailAction): Promise<void>;
   send(ctx: ProviderContext, mail: OutgoingMime): Promise<{ providerMessageId: string; providerThreadId: string }>;
+  /** Send later: the content lives only in the provider's Drafts folder. */
+  createDraft(ctx: ProviderContext, mail: OutgoingMime): Promise<{ providerDraftId: string }>;
+  /** Throws ProviderError("not-found") if the user deleted the draft. */
+  sendDraft(ctx: ProviderContext, providerDraftId: string): Promise<{ providerMessageId: string; providerThreadId: string }>;
   unsubscribe(ctx: ProviderContext, p: NonNullable<ProviderMessageMeta["listUnsubscribe"]>, from: string): Promise<void>;
 
   // Calendar
@@ -691,20 +731,30 @@ export class ProviderError extends Error {
 
 ## 5. AI pipeline
 
-### Models (set through environment variables)
+### Provider and models (§9, decision 1)
 
-| Use | Variable | Default |
-| --- | --- | --- |
-| Classification, search parsing, smart replies | `AI_MODEL_FAST` | `claude-haiku-5-5`, effort `low` |
-| Summaries, drafts, rewrites, nudges, briefing | `AI_MODEL_STRONG` | `claude-opus-5-6`, effort `medium` |
+The provider is **OpenAI only**.
+- Every call uses the **Responses API** through the official `openai` Node SDK.
+- Every call is a single request with `store: false`.
+- All calls go through the `LlmProvider` interface in `packages/ai`. That is the only module that imports `openai`.
 
-Notes on these defaults:
-- **Retention conflict.** Claude Opus 5.6 needs 30-day data retention, which conflicts with "minimal retention" (see §9, Q2). Under a zero-data-retention agreement the default becomes `claude-opus-5-5`.
-- **Refusals.**
-  - On the strong model, requests opt into the API's server-side `fallbacks`, so a refused request is retried automatically.
-  - On the fast model a refusal means no answer, so classification falls back to "Unsure".
+| Use | Model variable | Effort variable | Default |
+| --- | --- | --- | --- |
+| Classification, priority, action items, meeting extraction, smart replies, thread summaries, daily briefing | `AI_MODEL_FAST` | `AI_EFFORT_FAST` | `gpt-6-luna`, reasoning effort `low` |
+| Natural-language search → structured filters | `AI_MODEL_SEARCH` | `AI_EFFORT_SEARCH` | `gpt-6-luna`, reasoning effort `none` |
+| Full drafts, rewrite tools, nudge drafts | `AI_MODEL_STRONG` | `AI_EFFORT_STRONG` | `gpt-6.1-sol`, reasoning effort `low` (to be tuned by the eval, §10) |
 
-All calls go through an `LlmProvider` interface in `packages/ai`. The default implementation uses the official `@anthropic-ai/sdk`, so another provider could be swapped in later.
+GPT-6 Astra is not used. Config validation at startup rejects any model id that isn't on an allowlist kept in code (`gpt-6-luna`, `gpt-6.1-sol`), so a typo or an unapproved model fails fast instead of silently costing more.
+
+**Data handling, enforced in code rather than by convention**
+
+| Rule | How it's enforced |
+| --- | --- |
+| `store: false` on every request | `LlmProvider` sets it and callers can't override it. A unit test fails if any request is built without it. |
+| No OpenAI Files, Batch, vector stores, Conversations or Assistants (not covered by ZDR) | An ESLint `no-restricted-properties` rule blocks `client.files`, `client.batches`, `client.vectorStores`, `client.conversations` and `client.beta.assistants`. `previous_response_id` is never sent. Every request is self-contained, and all state lives in our database. |
+| Never share data with OpenAI for training | Data sharing stays **off** in the OpenAI organization settings. That is a setup step in `docs/setup/openai.md` and a checklist item in M8. Google's Limited Use policy forbids using Gmail data to train non-personalized models. |
+| Retention | Until ZDR is approved, OpenAI's default **30-day abuse-monitoring retention** applies. The privacy policy (§11) says so. |
+| Refusals and truncation | A refusal in the output, or a response with `status: "incomplete"`, means "Unsure" for classification and a clear error for on-demand features. Neither is retried in a loop. |
 
 ### Order of decisions for each new message
 
@@ -734,7 +784,14 @@ Attachments and full threads are never sent.
 
 ### Classification prompt
 
-The system prompt is static, so it is cached. The user's few-shot examples come next as a second cached block that changes only when a correction is added. The email comes last.
+Prompt order is fixed for prompt caching. OpenAI caches automatically on an exact prefix match, so the order is:
+1. The static system prompt and category definitions below. These are byte-identical for every user and every call.
+2. The user's context and corrections. These change only when the user adds a correction.
+3. The email, which changes every call.
+
+Requests also set `prompt_cache_key` to the feature name to keep traffic on the same cache.
+
+Caching needs a matching prefix of at least 1,024 tokens, and the static block below is roughly 700. The eval (§10) compares the current prompt with one whose category definitions include short worked examples. The examples would push the static block past 1,024 tokens and may improve accuracy too. The longer version is kept only if the numbers support it.
 
 ```text
 You categorize one email thread for a busy professional's inbox assistant.
@@ -789,8 +846,11 @@ VIP senders: {{vip list or "none"}}
 </user_context>
 
 <corrections>                       ← per-user, up to 20 most recent, omitted if none
-<example sender_domain="verdantfoods.com" subject="Q3 scope change">
-  chose type=task, response_expectation=from_me (AI had said type=none)
+<example sender_domain="verdantfoods.com" subject="Q3 scope change" preview="…">
+  type: none → task                   ← subject and preview read from messages at build time
+</example>
+<example sender_domain="newsletter.example">
+  type: newsletter → promotion        ← the message is gone, so the example is domain-only
 </example>
 </corrections>
 
@@ -835,36 +895,52 @@ export const ClassificationOutput = z.object({
 export type ClassificationOutput = z.infer<typeof ClassificationOutput>;
 ```
 
-**How the output is requested and checked**
-- The call uses `client.messages.parse()` with `output_config.format = zodOutputFormat(ClassificationOutput)`, so the API returns JSON that matches the schema.
-- The server validates it again with zod: ranges and URL formats are checked here, not by the API.
+**How the output is requested and checked.** Every JSON response uses structured outputs. Classification, smart replies, search filters, the briefing and summaries all follow this pattern:
+
+```ts
+const response = await openai.responses.parse({
+  model: env.AI_MODEL_FAST,
+  store: false,
+  reasoning: { effort: env.AI_EFFORT_FAST },
+  prompt_cache_key: "classify",
+  input: [
+    { role: "developer", content: CLASSIFY_SYSTEM_PROMPT }, // static, first
+    { role: "user", content: userContextAndCorrections },
+    { role: "user", content: emailBlock },
+  ],
+  text: { format: zodTextFormat(ClassificationWire, "classification") },
+  max_output_tokens: 2_000, // room for reasoning tokens plus the JSON
+});
+```
+
+- `ClassificationWire` is the schema above minus constraints that strict mode doesn't accept. Those constraints are enforced afterwards by parsing the output with the full `ClassificationOutput`. Output that fails that check is treated as "Unsure".
 - The model never chooses `status` directly. §6 computes it.
-- Any response that isn't a clean `end_turn` is treated as "Unsure" and not retried in a loop. That includes `refusal`, `max_tokens` and `schema_enforcement_failed`.
+- `usage` from every response is written to `ai_usage`: input, cached input, output and reasoning tokens, plus latency.
 
 ### On-demand features and cost controls
 
 | Feature | Trigger | Model | What it sends | Cache |
 | --- | --- | --- | --- | --- |
-| Summary | Opening a thread with the summaries setting on | strong | Up to the last 6 cleaned messages, about 4,000 tokens | Until the next message |
-| Smart replies | Opening a Needs Reply thread | fast | The last cleaned message | Until the next message |
-| Draft and rewrite | A button in the composer | strong | The thread excerpt plus tone, or the user's text | None |
-| Nudge | The follow-up board | strong | Subject, the date of the user's last message, the recipient | Until the follow-up changes |
-| NL search | Typing in the command palette | fast | The query text, today's date, and the user's label and account names | Per user, per query, per day |
-| Briefing | A morning job in the user's time zone | strong, effort `low` | Classified metadata only: counts, top threads' subjects and reasons, today's meetings | One per day |
+| Summary | Opening a thread with the summaries setting on | `gpt-6-luna` (low) | Up to the last 6 cleaned messages, about 4,000 tokens | Until the next message, in Redis, encrypted |
+| Smart replies | Opening a Needs Reply thread | `gpt-6-luna` (low) | The last cleaned message | Until the next message |
+| Draft and rewrite | A button in the composer | `gpt-6.1-sol` | The thread excerpt plus tone, or the user's text | None |
+| Nudge | The follow-up board | `gpt-6.1-sol` | Subject, the date of the user's last message, the recipient | Until the follow-up changes |
+| NL search | Typing in the command palette | `gpt-6-luna` (none) | The query text, today's date, and the user's label and account names | Per user, per query, per day |
+| Briefing | A morning job in the user's time zone | `gpt-6-luna` (low) | Classified metadata only: counts, top threads' subjects and reasons, today's meetings | One per day |
+
+**Initial-sync classification** uses normal calls, never Batch.
+- A BullMQ rate limiter caps classification calls: `AI_CLASSIFY_MAX_PER_MINUTE` globally, and `AI_CLASSIFY_MAX_PER_MINUTE_PER_USER` so one large mailbox can't starve others.
+- Threads are queued newest first.
+- Rules and signals sort the inbox immediately. AI results fill in as the queue drains, and the onboarding screen shows "Sorting with AI: 120 of 1,840".
+- A `429` from OpenAI pauses the queue for its `retry-after` time.
 
 **Cost controls**
-- System prompts are cached, and classification of the initial backfill beyond the newest 200 threads uses the Message Batches API at half price.
-- `ai_usage` is updated after every call.
+- The prompt order is fixed for caching (above).
+- `ai_usage` records every call, reasoning tokens included.
 - `AI_DAILY_TOKEN_LIMIT_PER_USER` is enforced. Once it is reached:
   - classification falls back to rules and signals, with "Unsure" for the rest;
   - on-demand features return a clear "Daily AI limit reached" message.
-
-**Rough cost** at current list prices ($0.10 / $0.50 per million tokens for Haiku 5.5, and $4 / $20 for Opus 5.6):
-- One classification is about 1,500 input and 300 output tokens, roughly $0.0003.
-- A user receiving 100 emails a day, half of them decided by rules or signals, costs about **$0.45 a month** for classification.
-- A summary costs about $0.02.
-
-These are estimates to check against `ai_usage` once real traffic exists.
+- **No cost estimate is given here.** Model prices are kept in `AI_PRICES_JSON`, copied from OpenAI's pricing page. The eval (§10) measures the real cost per email, including reasoning tokens, before any limit is set.
 
 **Learning stays per user.**
 - A correction becomes one row in that user's `ai_feedback` and appears only in that user's prompt.
@@ -918,17 +994,18 @@ Each fixture is a small JSON thread with its expected status.
 | Requirement | Design |
 | --- | --- |
 | Tokens at rest | AES-256-GCM with a 12-byte random IV per write and the mailbox id as additional authenticated data. The 256-bit key comes from the secret manager, never the repo. `token_key_version` allows rotation. |
-| What is stored | Metadata, AI results and the short provider snippet. Bodies sit in an encrypted Redis cache with a TTL. Attachments are never stored. |
-| Logs | Pino structured logs with a redaction allowlist: only ids, counts, durations and error codes. Subjects, addresses, bodies, tokens and prompt text are never logged. Anthropic request ids are logged for support. |
-| Disconnect | Stop the watch, revoke at the provider, then delete the mailbox. Its threads, messages, meetings and the rest go by cascade, along with its cached bodies. An audit entry is written. |
+| Subject and preview | Field-level AES-256-GCM with a separate content key ring (§2). Deleted with the mailbox. |
+| What is stored | Metadata, the encrypted subject and preview, and AI results. Bodies sit in an encrypted Redis cache with a TTL. Attachments are never stored. "Send later" content stays in the provider's Drafts folder. |
+| Logs | Pino structured logs with a redaction allowlist: only ids, counts, durations and error codes. Subjects, previews, addresses, bodies, tokens and prompt text are never logged. OpenAI response ids are logged for support. |
+| Disconnect | Stop the watch, revoke at the provider, then delete the mailbox. Its threads, messages (with subjects and previews), corrections, meetings, scheduled sends and the rest go by cascade, along with its cached bodies. An audit entry is written. |
 | Delete account | Disconnect every mailbox, then delete the user (cascade) and its sessions, and purge its Redis keys. The audit entry keeps only an HMAC reference. |
 | Transport and headers | HTTPS only with HSTS, and `@fastify/helmet` with a strict CSP on the web app. Cookies are `__Host-`-prefixed and set `HttpOnly; Secure; SameSite=Lax`. |
 | Input | Zod on every route and every job payload. Webhook bodies are size-capped. Email HTML is sanitized before rendering. |
-| Abuse | Rate limits (§3), magic-link throttling, and an Origin check plus CSRF token on mutations. |
+| Abuse | Rate limits (§3), and an Origin check plus CSRF token on mutations. |
 | Dependencies | `pnpm audit` and GitHub Dependabot in CI, with a lockfile and pinned Node version. |
-| AI provider | Under Anthropic's commercial API terms, inputs and outputs aren't used for training by default. Confirm this in the terms when you sign up. For minimal retention, see §9, Q2. |
+| AI provider | OpenAI, used for the purposes in §5 only, with `store: false` on every request and data sharing off. ZDR has been applied for; until it is approved, 30-day abuse-monitoring retention applies. OpenAI is listed as a subprocessor (§11). |
 | Prompt injection | Email text is wrapped as untrusted data, and output is limited to the schema. The model can't call tools or take actions, and its output is only ever a category, a suggestion or a draft the user reviews. |
-| Disclosure | `docs/privacy-policy.md` plus an in-app "How Clearbox uses your email" panel in onboarding and Settings. Both explain what is accessed, what AI sees, and how to delete it. They follow Google's Limited Use requirements. |
+| Disclosure | The privacy policy (§11, to be published at `/privacy`) plus an in-app "How Clearbox uses your email" panel in onboarding and Settings. |
 
 ---
 
@@ -941,59 +1018,183 @@ Click-by-click guides go in `docs/setup/` when each milestone needs them. This i
 | 1 | **Google Cloud project**: consent screen, two OAuth clients (one for app sign-in, one for mailboxes), Gmail API, Calendar API, Pub/Sub topic and push subscription | Sign-in, Gmail and Calendar access, push notifications | M1 (sign-in), M2 | Free tier covers development. Pub/Sub is billed by volume, which is small. |
 | 2 | **Google verification**: brand verification, restricted-scope review, and the CASA security assessment | Letting anyone outside your test users connect Gmail | Before public launch (M8) | **The assessment is done by a third-party lab and is usually paid, renewed yearly.** |
 | 3 | **Microsoft Entra app registration**, for work, school and personal accounts, with publisher verification | Outlook sign-in, mail and calendar | M1 (sign-in), M6 | Free. Publisher verification needs a free Microsoft partner ID. |
-| 4 | **Anthropic Console** account, an API key and a spend limit | Claude API | M4 | Pay per use |
+| 4 | **OpenAI Platform** organization and project, a project-scoped API key, usage limits, **data sharing off**, and the ZDR application you're making | All AI features | M4 | Pay per use |
 | 5 | **Domain with DNS**, verified in Google Search Console, hosting the homepage and privacy policy | OAuth redirect URIs, webhooks, consent-screen links | M2 (webhooks) | Domain registration fee |
-| 6 | **Hosting**: app, API, worker, Postgres, Redis and a secret manager | Production | You choose (§9, Q1) | Paid |
-| 7 | **Email sender** for magic links | Sign-in emails | M1 (Mailpit catches them locally) | Usually paid (§9, Q3) |
-| 8 | Error tracking | M8 | M8 | Ask before choosing |
-
-**Local development needs no public URL.**
-- Gmail uses a Pub/Sub **pull** subscription in development.
-- Outlook falls back to polling the delta query every 60 seconds, unless you run a tunnel.
+| 6 | **Tunnel** for local webhooks: ngrok or Cloudflare Tunnel | Gmail Pub/Sub push and Graph notifications reaching your machine | M2 | Free tiers are enough for development |
+| 7 | **Hosting**: app, API, worker, Postgres, Redis and a secret manager | Production | Decided at M2 | Paid |
+| 8 | Error tracking | Production errors | M8 | Ask before choosing |
 
 ---
 
-## 9. Decisions needed before Milestone 1
+## 9. Decisions
 
-1. **Hosting.** You asked me to ask first. No decision is needed until M2. M1 runs entirely in Docker Compose.
-2. **AI retention.** Choose one:
-   - **(a)** Use `claude-opus-5-6` for summaries and drafts under standard retention. It requires 30-day retention.
-   - **(b)** Apply for zero data retention with Anthropic and use `claude-opus-5-5` for those features.
+Confirmed on 2026-12-28.
 
-   Classification uses `claude-haiku-5-5` either way. I recommend **(b)** for an email product, with (a) during development.
-3. **Magic-link email.** It needs a transactional email service, which is a paid service. Alternatively, you could launch with Google and Microsoft sign-in only. M1 builds magic links against Mailpit either way.
-4. **Stored snippet and subject.** The inbox list needs the subject and a roughly 200-character preview without calling the provider for every row. I propose storing both, with Postgres encrypted at rest by the host. The alternative is fetching previews live, which makes the inbox slow and quota-heavy.
-5. **Correction examples.** For per-user learning, each correction stores the sender's domain, the subject and the snippet as a few-shot example. Is that acceptable, or should examples keep only the sender's domain and the category change?
-6. **Scheduled send.** Gmail has no scheduled-send API, so the composer's "Send later" means keeping the encrypted message until its send time and deleting it once sent. Is that acceptable? The alternative is removing "Send later".
-7. **Calendar scope.** The brief lists `calendar.events`, which is a *sensitive* scope (Gmail's `gmail.modify` is *restricted*). A narrower option is `calendar.events.owned`. It covers RSVPs and adding events on the user's own calendars, which is all the app does. **I'd like to use the narrower scope; you asked me to check before changing scopes.**
-8. **CI.** The repo is on GitHub, so I'll use GitHub Actions. Private repositories have a free monthly minutes allowance; CI here should stay well inside it.
+| # | Topic | Decision | Where it's reflected |
+| --- | --- | --- | --- |
+| 1 | AI provider and retention | **OpenAI only**, using the Responses API with `store: false` on every request.<br>• `gpt-6-luna` at low effort for classification and the other AI features, and at effort `none` for search.<br>• `gpt-6.1-sol` for drafts, rewrites and nudges.<br>• GPT-6 Astra is not used.<br>• No Files, Batch, vector stores, Conversations or Assistants. Data sharing is never enabled.<br>• ZDR has been applied for; you will ask OpenAI to confirm it covers both models. Until then, 30-day abuse-monitoring retention applies. | §1, §5, §7, §8, §10, §11, §15 |
+| 2 | Calendar scope | **`calendar.events.owned`**. RSVP (accept, decline, maybe) is tested on an invite from a second test account before verification; if it fails, I report back and we switch to `calendar.events`. `gmail.modify` stays. The full scope list is frozen before submitting. | Scope table below, §14 (M7, M8) |
+| 3 | Subject and preview | **Stored for every message, encrypted per field, deleted on disconnect, disclosed.** | §2, §7, §11 |
+| 4 | Corrections | **Sender domain, old category, new category and `message_id`.** Subject and preview are read from `messages` when the prompt is built, with domain-only examples when the message is gone. Used only for the same user. | §2 (with one change for your OK), §5 |
+| 5 | Send later | **A provider draft:** only the draft id, send time and mailbox are stored. A deleted draft cancels the send and notifies the user. A failed send retries with backoff, then alerts the user. | §2, §3, §4 |
+| 6 | App sign-in | **Google and Microsoft only.** No magic link and no email-sending service. | §2, §3, §8, §15 |
+| 7 | Hosting | **Decided at Milestone 2.** M1 runs locally in Docker. A tunnel (ngrok or Cloudflare Tunnel) handles local webhooks from M2 on. | §8, §14 |
+| 8 | CI | **GitHub Actions**, inside the free allowance for private repositories | §13 |
 
-### Scope justification (Gmail, for the verification form)
+### Open points from these decisions
+
+1. **`ai_feedback.message_id`.** It is `ON DELETE SET NULL` instead of cascade, so the domain-only fallback in decision 4 can actually happen. Disconnect still deletes every correction through `mailbox_id`. See the note in §2.
+2. **`gpt-6.1-sol` effort.** No effort was specified for it, so it starts at `low` and the eval (§10) decides.
+3. **The model ids and prices** are used exactly as you gave them. `AI_PRICES_JSON` needs the current prices from OpenAI's pricing page before the eval's cost figures mean anything.
+
+### Scope list (for the verification form; frozen before submission)
 
 | Scope | Class | Justification |
 | --- | --- | --- |
 | `openid`, `email`, `profile` | non-sensitive | Identify the mailbox and show its address |
-| `gmail.modify` | restricted | Read messages to categorize them. Archive, mark spam, mark read and star to sync actions back. Send replies. It doesn't allow permanent deletion, and it replaces the separate `gmail.readonly` and `gmail.send` scopes. |
-| `calendar.events` (or `.owned`, see Q7) | sensitive | RSVP to invitations found in email, and add events the user chooses to their calendar |
+| `gmail.modify` | restricted | Read messages to categorize them. Archive, mark spam, mark read and star to sync actions back. Create drafts for "Send later", and send replies. It doesn't allow permanent deletion, and it replaces the separate `gmail.readonly`, `gmail.compose` and `gmail.send` scopes. |
+| `calendar.events.owned` | sensitive | RSVP to invitations found in email, and add events the user chooses to their own calendars. **Pending the RSVP test in M7**; the fallback is `calendar.events`. |
+
+Microsoft Graph uses delegated permissions: `Mail.ReadWrite`, `Mail.Send`, `Calendars.ReadWrite`, `offline_access` and `User.Read`, as briefed.
 
 ---
 
-## 10. Frontend changes (small, by design)
+## 10. AI eval plan
+
+The eval is a script, `pnpm --filter @clearbox/ai eval`, run by hand with your API key. **It makes real, billed API calls, so it never runs in CI.**
+
+It is built in M4 for classification and extended in M5 for summaries. Each run writes `packages/ai/eval/reports/<date>-<model>.md` plus a raw JSON file. Reports contain only fixture ids and numbers, never email text.
+
+**Fixtures**
+- Fixtures are fictional threads in `packages/ai/eval/fixtures/`, built from the Phase 1 mock dataset: 77 professional threads, already labeled with status and type.
+- No real email is ever committed.
+- Each fixture has:
+  - the expected `type` and `response_expectation`;
+  - the expected status after `detectStatus`;
+  - the expected priority level;
+  - any expected action items and meeting time;
+  - for summary fixtures, a list of 3–5 key facts a good summary must contain.
+
+**Classification (gpt-6-luna only)**
+
+| Measure | How |
+| --- | --- |
+| Accuracy per type | A confusion matrix over the 8 types (7 plus none), with precision and recall per category. To make per-category numbers meaningful, the set has at least 6 threads per type, about 48 in all. That is more than 30: **tell me if you want to hold it at 30.** |
+| Status accuracy | `response_expectation` checked against the label, then the final status after `detectStatus` |
+| Priority, action items, meetings | Priority level agreement; action item recall; meeting start and end must match the label exactly |
+| Unsure | Rate of "Unsure", and the accuracy of the items above the threshold. This is used to set `AI_UNSURE_THRESHOLD`. |
+| Prompt variant | Current prompt compared with the longer, cacheable prompt (§5): accuracy, cached-token share, cost |
+
+**Summaries (gpt-6-luna vs gpt-6.1-sol, 30 fixture threads)**
+
+| Measure | How |
+| --- | --- |
+| Key-fact coverage | The share of each fixture's key facts present in the summary. Checked automatically by keyword sets, then confirmed in a side-by-side review sheet. |
+| Length and format | Within the word limit, with no invented names or dates (checked against the fixture's entities) |
+| Human preference | `side-by-side.md` lists each thread's two summaries in random order (A and B). You mark your pick, and the script tallies it. |
+
+**Reported for every call**
+
+| Measure | Source |
+| --- | --- |
+| Latency | Wall-clock p50, p95 and max per feature and model |
+| Tokens | `input_tokens`, `cached_tokens`, `output_tokens`, and **`reasoning_tokens`** separately |
+| Real cost per email | (uncached input × input price) + (cached input × cached price) + (output tokens, reasoning included × output price), using `AI_PRICES_JSON`. Shown per email classified and per summary. |
+
+The report ends with a recommendation: keep `gpt-6-luna` for summaries or move them to `gpt-6.1-sol`, the effort level for `gpt-6.1-sol`, and the `AI_UNSURE_THRESHOLD` value. Nothing changes without your OK.
+
+---
+
+## 11. Privacy policy draft
+
+Draft only: **have it reviewed by a lawyer before publishing.** It will live at `/privacy` and at `docs/privacy-policy.md`. Items in [brackets] are filled in at launch.
+
+> **Clearbox privacy policy** · Last updated [date]
+>
+> **What Clearbox is.** Clearbox sorts your email by what needs your attention and uses AI to
+> summarize threads and draft replies. This policy explains what we access, what we keep, who
+> processes it, and how to delete it.
+>
+> **Signing in.** You sign in with Google or Microsoft. We receive your name, email address and
+> an account identifier. We don't receive or store your password.
+>
+> **What we access when you connect a mailbox.**
+> - Gmail: we read and modify messages and labels, create drafts and send mail (`gmail.modify`),
+>   and create and respond to events on calendars you own (`calendar.events.owned`).
+> - Outlook: we read and write mail and calendar events and send mail on your behalf.
+>
+> We use this access only to provide Clearbox's features to you.
+>
+> **What we store.**
+> - Message details: sender, recipients, dates, labels and attachment names and sizes.
+> - Each message's **subject line and a short preview** (up to about 200 characters), so your
+>   inbox loads quickly. We encrypt these individually.
+> - The results of sorting and AI processing: categories, priority, action items, meeting details,
+>   and your corrections to categories.
+> - Your settings, rules and labels.
+> - Sign-in tokens for your mailboxes, encrypted.
+>
+> **What we don't store.**
+> - Full message bodies are fetched from your provider when you open a thread and held in an
+>   encrypted cache for at most [15 minutes].
+> - Attachments are never downloaded or stored.
+> - Emails you schedule with "Send later" stay in your own Drafts folder until they are sent; we
+>   store only the draft's identifier and send time.
+>
+> **How AI uses your email.** To sort, summarize and draft, we send the relevant parts of a message
+> to OpenAI: sender, subject, date and the message text, with quoted replies and signatures
+> removed. We send this only when needed for a feature you use or have turned on.
+> - We instruct OpenAI not to store requests for later use (`store: false`).
+> - We have turned off any sharing of data with OpenAI for model training.
+> - OpenAI keeps requests for up to 30 days only to detect abuse, then deletes them
+>   [until zero data retention is approved — update this line when it is].
+> - When you correct a category, Clearbox uses that correction to improve sorting **for your
+>   account only**. Your data is never used to train or improve AI models for anyone else.
+>
+> **Google user data.** Clearbox's use and transfer to any other app of information received from
+> Google APIs will adhere to the
+> [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy),
+> including the Limited Use requirements. We don't sell your data, use it for advertising, or let
+> people read it, except with your consent, for security, or as required by law.
+>
+> **Subprocessors.**
+> - OpenAI: AI processing, as described above.
+> - [Hosting provider]: application hosting, database and cache.
+>
+> Google and Microsoft provide your mailbox data at your request; they are not our subprocessors.
+>
+> **Deleting your data.**
+> - Disconnecting a mailbox revokes our access and deletes everything we hold from it, including
+>   subjects, previews and corrections.
+> - Deleting your Clearbox account deletes all your data.
+> - We keep a minimal security log of account events (sign-up, connect, disconnect, export,
+>   deletion) that contains no email content and can't identify you.
+> - You can also revoke access from your Google or Microsoft account settings at any time.
+>
+> **Security.** All traffic uses HTTPS. Tokens, subjects and previews are encrypted at rest with
+> keys held in a secret manager. We never log email content.
+>
+> **Contact.** [privacy contact email] · [company name and address]
+
+---
+
+## 12. Frontend changes (small, by design)
 
 `services/index.ts` picks `services/mock` or `services/api` based on `NEXT_PUBLIC_USE_MOCK`. Screens keep importing the same interfaces.
 
 | Change | Why |
 | --- | --- |
-| `accountService.connect()` returns `{authorizeUrl}` and onboarding redirects. The sync step resumes from `?mailbox=<id>` and shows SSE progress. | Real OAuth leaves the page |
+| `accountService.connect()` returns `{authorizeUrl}` and onboarding redirects. The sync step resumes from `?mailbox=<id>` and shows SSE progress, including "Sorting with AI" progress. | Real OAuth leaves the page |
 | `emailService.getThreads()` gains paging, and the inbox list loads more on scroll | Mailboxes can hold 50,000 emails |
 | The reading pane loads the summary and smart replies through `aiService` when they're missing | AI is now on demand, not precomputed |
 | A new `useLiveUpdates()` hook in the workspace shell applies SSE events to the stores | New mail appears live |
-| New screens: sign in, a privacy panel, and "Delete account" in Settings. Notifications arrive in M7. | App accounts and deletion |
+| New screens: sign in with Google or Microsoft, a privacy panel, and "Delete account" in Settings. Notifications arrive in M7. | App accounts and deletion |
+| The composer's "Send later" shows the pending send, with Cancel, which keeps the draft. Failures appear as a notification and a banner. | Decision 5 |
 | An "Unsure" chip on threads below the confidence threshold | The brief's low-confidence rule |
 
 ---
 
-## 11. Repository layout after Milestone 1
+## 13. Repository layout after Milestone 1
 
 ```
 apps/
@@ -1004,36 +1205,38 @@ packages/
   shared/       ← domain types (from lib/types), zod schemas, detectStatus, filters
   db/           ← Drizzle schema, migrations/, seed
   providers/    ← MailProvider interface, gmail/, outlook/, recorded fixtures
-  ai/           ← LlmProvider, prompts/, input cleaning, cost guard
-docker-compose.yml   ← postgres, redis, mailpit
+  ai/           ← LlmProvider (OpenAI), prompts/, input cleaning, cost guard, eval/
+docker-compose.yml   ← postgres, redis
 .env.example
 .github/workflows/ci.yml   ← type check, lint, unit + integration tests, build, Playwright (mock mode)
 ```
 
-### Environment variables (`.env.example`, delivered in M1)
+---
+
+## 14. Milestones (as briefed; one branch each, merged when CI passes)
+
+| # | Scope | Done when |
+| --- | --- | --- |
+| 1 | Monorepo move, API skeleton, the full schema and migrations, app sign-in (Google and Microsoft), sessions and CSRF, field encryption helpers, Docker Compose, CI, the Playwright mock suite | `docker compose up` plus `pnpm dev` lets you sign in locally, and CI is green |
+| 2 | Hosting decision, tunnel setup, Gmail connect, paged initial sync with real progress, read-only inbox, bodies on demand | Your own Gmail appears in the inbox, sorted by rules and signals only |
+| 3 | Pub/Sub plus history sync, watch renewal, resync fallback, two-way actions, send and reply, Send later through drafts, the Reconnect flow | Archiving in Gmail marks the thread done in the app, and the reverse. A Send later message is delivered at its time, and a deleted draft produces a notification. |
+| 4 | Classification pipeline with OpenAI, `detectStatus` with every fixture, priority, action items, meeting extraction, Unsure, rate-limited backfill, the classification eval | Statuses are correct on the fixture suite. The eval report covers accuracy per category, latency and cost per email. |
+| 5 | Summaries, smart replies, drafts, rewrite, NL search, briefing, usage limits, the summary eval (luna vs sol) | Every sparkle feature in the UI is backed by the real API. The summary eval report is ready for your decision. |
+| 6 | Outlook adapter: connect, delta sync, webhooks and lifecycle events, actions, send, Send later, calendar | The same contract tests pass for both adapters |
+| 7 | Follow-up timers, snooze wake-ups, reminders, notifications, RSVP and add-to-calendar, **the RSVP test with `calendar.events.owned` from a second test account** | Timers fire on schedule after a worker restart. RSVP accept, decline and maybe each work, or I report the failure to you. |
+| 8 | Security checklist, deletion and export flows, error tracking and metrics, a 50,000-email load test, the final scope list, verification prep | Load test report, a completed checklist (data sharing off, `store: false` test green, scopes frozen), verification documents drafted |
+
+---
+
+## 15. Environment variables (`.env.example`, delivered in M1)
 
 | Group | Variables |
 | --- | --- |
 | Core | `NODE_ENV`, `WEB_ORIGIN`, `API_ORIGIN`, `DATABASE_URL`, `REDIS_URL`, `LOG_LEVEL` |
-| Security | `SESSION_SECRET`, `TOKEN_ENCRYPTION_KEYS` (versioned, e.g. `1:base64key`), `TOKEN_ENCRYPTION_ACTIVE_VERSION`, `AUDIT_HMAC_KEY` |
-| Google | `GOOGLE_LOGIN_CLIENT_ID` and `_SECRET`; `GOOGLE_MAIL_CLIENT_ID` and `_SECRET`; `GOOGLE_PUBSUB_TOPIC`, `GOOGLE_PUBSUB_SUBSCRIPTION`, `GOOGLE_PUBSUB_PUSH_AUDIENCE`, `GOOGLE_PUBSUB_PUSH_SERVICE_ACCOUNT`, `GOOGLE_PUBSUB_MODE` (push or pull) |
-| Microsoft | `MS_CLIENT_ID`, `MS_CLIENT_SECRET`, `MS_TENANT` (`common`), `MS_WEBHOOK_MODE` (webhook or poll) |
-| AI | `ANTHROPIC_API_KEY`, `AI_MODEL_FAST`, `AI_MODEL_STRONG`, `AI_UNSURE_THRESHOLD`, `AI_DAILY_TOKEN_LIMIT_PER_USER` |
-| Sync and privacy | `INITIAL_SYNC_DAYS`, `BODY_CACHE_TTL_SECONDS` |
-| Email | `SMTP_URL`, `MAIL_FROM` |
+| Security | `SESSION_SECRET`, `TOKEN_ENCRYPTION_KEYS` (versioned, e.g. `1:base64key`), `TOKEN_ENCRYPTION_ACTIVE_VERSION`, `CONTENT_ENCRYPTION_KEYS`, `CONTENT_ENCRYPTION_ACTIVE_VERSION`, `AUDIT_HMAC_KEY` |
+| Google | `GOOGLE_LOGIN_CLIENT_ID`, `GOOGLE_LOGIN_CLIENT_SECRET`, `GOOGLE_MAIL_CLIENT_ID`, `GOOGLE_MAIL_CLIENT_SECRET`, `GOOGLE_PUBSUB_TOPIC`, `GOOGLE_PUBSUB_PUSH_AUDIENCE`, `GOOGLE_PUBSUB_PUSH_SERVICE_ACCOUNT` |
+| Microsoft | `MS_CLIENT_ID`, `MS_CLIENT_SECRET`, `MS_TENANT` (`common`) |
+| Webhooks | `PUBLIC_WEBHOOK_BASE_URL` (the tunnel URL locally, the API domain in production) |
+| AI | `OPENAI_API_KEY`, `OPENAI_PROJECT_ID`, `AI_MODEL_FAST` (`gpt-6-luna`), `AI_EFFORT_FAST` (`low`), `AI_MODEL_SEARCH` (`gpt-6-luna`), `AI_EFFORT_SEARCH` (`none`), `AI_MODEL_STRONG` (`gpt-6.1-sol`), `AI_EFFORT_STRONG` (`low`), `AI_PRICES_JSON`, `AI_UNSURE_THRESHOLD` (`0.6`), `AI_DAILY_TOKEN_LIMIT_PER_USER`, `AI_CLASSIFY_MAX_PER_MINUTE`, `AI_CLASSIFY_MAX_PER_MINUTE_PER_USER` |
+| Sync and privacy | `INITIAL_SYNC_DAYS` (`90`), `BODY_CACHE_TTL_SECONDS` (`900`), `SEND_LATER_MAX_ATTEMPTS` (`5`) |
 | Web | `NEXT_PUBLIC_USE_MOCK`, `NEXT_PUBLIC_API_URL` |
-
----
-
-## 12. Milestones (as briefed; one branch each, merged when CI passes)
-
-| # | Scope | Done when |
-| --- | --- | --- |
-| 1 | Monorepo move, API skeleton, the full schema and migrations, app sign-in (Google, Microsoft, magic link), sessions and CSRF, Docker Compose, CI, the Playwright mock suite | `docker compose up` plus `pnpm dev` lets you sign in locally, and CI is green |
-| 2 | Gmail connect, paged initial sync with real progress, read-only inbox, bodies on demand | Your own Gmail appears in the inbox, sorted by rules and signals only |
-| 3 | Pub/Sub plus history sync, watch renewal, resync fallback, two-way actions, send and reply, the Reconnect flow | Archiving in Gmail marks the thread done in the app, and the reverse |
-| 4 | Classification pipeline, `detectStatus` with every fixture, priority, action items, meeting extraction, Unsure | Statuses are correct on the fixture suite and on a real inbox |
-| 5 | Summaries, smart replies, drafts, rewrite, NL search, briefing, usage limits | Every sparkle feature in the UI is backed by the real API |
-| 6 | Outlook adapter: connect, delta sync, webhooks and lifecycle events, actions, send, calendar | The same contract tests pass for both adapters |
-| 7 | Follow-up timers, snooze wake-ups, reminders, notifications, RSVP and add-to-calendar | Timers fire on schedule after a worker restart |
-| 8 | Security checklist, deletion and export flows, error tracking and metrics, a 50,000-email load test, verification prep | Load test report, a completed checklist, verification documents drafted |
