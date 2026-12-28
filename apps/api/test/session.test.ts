@@ -1,4 +1,5 @@
 import { schema } from "@clearbox/db";
+import { hmacSha256 } from "@clearbox/shared/crypto";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createSession, resolveSession, ABSOLUTE_MS } from "../src/auth/sessions";
@@ -21,7 +22,7 @@ describe.skipIf(!hasServices)("sessions and CSRF (integration)", () => {
   });
 
   async function signIn() {
-    const s = await createSession(t.db, t.config.sessionSecret, userId);
+    const s = await createSession(t.db, t.config.sessionSecrets, userId);
     return { cookie: `cb_session=${s.cookieValue}`, csrf: s.csrfToken, raw: s.cookieValue };
   }
 
@@ -96,12 +97,41 @@ describe.skipIf(!hasServices)("sessions and CSRF (integration)", () => {
     expect(after.statusCode).toBe(401);
   });
 
+  describe("rotating SESSION_SECRET", () => {
+    const oldSecret = "o".repeat(40);
+    const newSecret = "n".repeat(40);
+
+    it("accepts a session made with the previous secret and re-keys it to the current one", async () => {
+      const { cookieValue } = await createSession(t.db, { current: oldSecret }, userId);
+      const rotated = { current: newSecret, previous: oldSecret };
+
+      const session = await resolveSession(t.db, rotated, cookieValue);
+      expect(session?.userId).toBe(userId);
+      const [row] = await t.db.select().from(schema.sessions);
+      expect(row!.idHash.equals(hmacSha256(newSecret, cookieValue))).toBe(true);
+
+      // Once re-keyed, the old secret can be dropped.
+      expect((await resolveSession(t.db, { current: newSecret }, cookieValue))?.userId).toBe(userId);
+    });
+
+    it("rejects a session whose secret is neither current nor previous", async () => {
+      const { cookieValue } = await createSession(t.db, { current: oldSecret }, userId);
+      expect(await resolveSession(t.db, { current: newSecret }, cookieValue)).toBeNull();
+    });
+
+    it("makes new sessions with the current secret", async () => {
+      const { cookieValue } = await createSession(t.db, { current: newSecret, previous: oldSecret }, userId);
+      const [row] = await t.db.select().from(schema.sessions);
+      expect(row!.idHash.equals(hmacSha256(newSecret, cookieValue))).toBe(true);
+    });
+  });
+
   it("slides expiry forward on use but never past 90 days from sign-in", async () => {
     const start = new Date("2026-01-01T00:00:00Z");
-    const s = await createSession(t.db, t.config.sessionSecret, userId, start);
+    const s = await createSession(t.db, t.config.sessionSecrets, userId, start);
 
     const day29 = new Date(start.getTime() + 29 * 86400000);
-    const slid = await resolveSession(t.db, t.config.sessionSecret, s.cookieValue, day29);
+    const slid = await resolveSession(t.db, t.config.sessionSecrets, s.cookieValue, day29);
     expect(slid?.renewed).toBe(true);
     expect(slid!.expiresAt.getTime()).toBe(day29.getTime() + 30 * 86400000);
 
@@ -109,12 +139,12 @@ describe.skipIf(!hasServices)("sessions and CSRF (integration)", () => {
     let now = day29;
     for (let i = 0; i < 3; i++) {
       now = new Date(now.getTime() + 29 * 86400000);
-      await resolveSession(t.db, t.config.sessionSecret, s.cookieValue, now);
+      await resolveSession(t.db, t.config.sessionSecrets, s.cookieValue, now);
     }
     const [row] = await t.db.select().from(schema.sessions).where(eq(schema.sessions.userId, userId));
     expect(row!.expiresAt.getTime()).toBe(start.getTime() + ABSOLUTE_MS);
     const past = new Date(start.getTime() + ABSOLUTE_MS + 1000);
-    expect(await resolveSession(t.db, t.config.sessionSecret, s.cookieValue, past)).toBeNull();
+    expect(await resolveSession(t.db, t.config.sessionSecrets, s.cookieValue, past)).toBeNull();
   });
 });
 
@@ -126,7 +156,7 @@ describe.skipIf(!hasServices)("secure session cookies chosen by config (integrat
   beforeAll(async () => {
     t = await createTestApp({ COOKIE_SECURE: "true" });
     const [user] = await t.db.insert(schema.users).values({ email: "alex@example.com" }).returning();
-    raw = (await createSession(t.db, t.config.sessionSecret, user!.id)).cookieValue;
+    raw = (await createSession(t.db, t.config.sessionSecrets, user!.id)).cookieValue;
   });
   afterAll(() => t?.close());
 

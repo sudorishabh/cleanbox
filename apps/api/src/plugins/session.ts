@@ -56,7 +56,7 @@ async function sessionPlugin(app: FastifyInstance) {
   app.addHook("onRequest", async (request, reply) => {
     const raw = request.cookies[config.cookies.session];
     if (raw) {
-      request.session = await resolveSession(db, config.sessionSecret, raw);
+      request.session = await resolveSession(db, config.sessionSecrets, raw);
       if (!request.session) clearSessionCookie(reply, config);
       else if (request.session.renewed) setSessionCookie(reply, config, raw, request.session.expiresAt);
     }

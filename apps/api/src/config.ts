@@ -1,5 +1,6 @@
 import { parseKeyRing, type KeyRing } from "@clearbox/shared/crypto";
 import { z } from "zod";
+import type { SessionSecrets } from "./auth/sessions";
 
 const optional = z
   .string()
@@ -25,6 +26,12 @@ const EnvSchema = z.object({
   TRUST_PROXY: optional,
 
   SESSION_SECRET: z.string().min(32, "SESSION_SECRET must be at least 32 characters"),
+  /** The secret being rotated out. Its sessions keep working and move to SESSION_SECRET on use. */
+  SESSION_SECRET_PREVIOUS: z
+    .string()
+    .optional()
+    .transform((v) => (v ? v : undefined))
+    .refine((v) => v === undefined || v.length >= 32, "SESSION_SECRET_PREVIOUS must be at least 32 characters"),
   TOKEN_ENCRYPTION_KEYS: z.string().min(1),
   TOKEN_ENCRYPTION_ACTIVE_VERSION: z.coerce.number().int().positive(),
   CONTENT_ENCRYPTION_KEYS: z.string().min(1),
@@ -52,7 +59,7 @@ export interface Config {
   databaseUrl: string;
   redisUrl: string;
   logLevel: string;
-  sessionSecret: string;
+  sessionSecrets: SessionSecrets;
   auditHmacKey: string;
   tokenKeys: KeyRing;
   contentKeys: KeyRing;
@@ -109,7 +116,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
     databaseUrl: e.DATABASE_URL,
     redisUrl: e.REDIS_URL,
     logLevel: e.LOG_LEVEL,
-    sessionSecret: e.SESSION_SECRET,
+    sessionSecrets: { current: e.SESSION_SECRET, previous: e.SESSION_SECRET_PREVIOUS },
     auditHmacKey: e.AUDIT_HMAC_KEY,
     tokenKeys: parseKeyRing(e.TOKEN_ENCRYPTION_KEYS, e.TOKEN_ENCRYPTION_ACTIVE_VERSION, "TOKEN_ENCRYPTION_KEYS"),
     contentKeys: parseKeyRing(

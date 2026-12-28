@@ -36,6 +36,14 @@ describe("loadConfig", () => {
     expect(() => loadConfig(production(over))).toThrow(error);
   });
 
+  it("accepts a previous session secret for rotation, and checks its length without echoing it", () => {
+    const previous = "p".repeat(40);
+    expect(loadConfig(testEnv({ SESSION_SECRET_PREVIOUS: previous })).sessionSecrets.previous).toBe(previous);
+    expect(() => loadConfig(testEnv({ SESSION_SECRET_PREVIOUS: "too-short-old-secret" }))).toThrow(
+      /SESSION_SECRET_PREVIOUS(?![\s\S]*too-short-old-secret)/,
+    );
+  });
+
   it("leaves a sign-in provider off when its credentials are missing", () => {
     const config = loadConfig(testEnv({ MS_CLIENT_ID: "", MS_CLIENT_SECRET: "" }));
     expect(config.microsoft).toBeUndefined();

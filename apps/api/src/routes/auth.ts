@@ -121,7 +121,7 @@ export async function authRoutes(app: FastifyInstance, opts: { providers: Partia
       }
 
       const { userId } = await findOrCreateUser(db, identity, config.auditHmacKey, request.id);
-      const session = await createSession(db, config.sessionSecret, userId);
+      const session = await createSession(db, config.sessionSecrets, userId);
       reply.clearCookie(config.cookies.oauthState, stateCookieOptions);
       setSessionCookie(reply, config, session.cookieValue, session.expiresAt);
       return reply.redirect(`${config.webOrigin}${pending.intent.redirect}`, 303);

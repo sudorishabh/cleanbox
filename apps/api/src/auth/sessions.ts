@@ -9,6 +9,12 @@ export const ABSOLUTE_MS = 90 * DAY_MS;
 /** last_seen_at is written at most this often, so reads don't turn into writes. */
 const TOUCH_INTERVAL_MS = 60 * 60 * 1000;
 
+/** The secret new sessions are hashed with, and the one before it while a rotation settles. */
+export interface SessionSecrets {
+  current: string;
+  previous?: string;
+}
+
 export interface ActiveSession {
   idHash: Buffer;
   userId: string;
@@ -23,12 +29,12 @@ const hashId = (secret: string, raw: string) => hmacSha256(secret, raw);
 const csrfFrom = (secret: Buffer) => secret.toString("base64url");
 const nextExpiry = (now: number, createdAt: number) => new Date(Math.min(now + SLIDING_MS, createdAt + ABSOLUTE_MS));
 
-export async function createSession(db: Database, sessionSecret: string, userId: string, now = new Date()) {
+export async function createSession(db: Database, secrets: SessionSecrets, userId: string, now = new Date()) {
   const raw = randomToken(32);
   const csrfSecret = randomBytes(32);
   const expiresAt = nextExpiry(now.getTime(), now.getTime());
   await db.insert(schema.sessions).values({
-    idHash: hashId(sessionSecret, raw),
+    idHash: hashId(secrets.current, raw),
     userId,
     csrfSecret,
     createdAt: now,
@@ -40,17 +46,28 @@ export async function createSession(db: Database, sessionSecret: string, userId:
 
 export async function resolveSession(
   db: Database,
-  sessionSecret: string,
+  secrets: SessionSecrets,
   raw: string,
   now = new Date(),
 ): Promise<ActiveSession | null> {
   if (raw.length < 20 || raw.length > 100) return null;
-  const idHash = hashId(sessionSecret, raw);
-  const [row] = await db
-    .select()
-    .from(schema.sessions)
-    .where(and(eq(schema.sessions.idHash, idHash), gt(schema.sessions.expiresAt, now)))
-    .limit(1);
+  const find = async (hash: Buffer) => {
+    const [row] = await db
+      .select()
+      .from(schema.sessions)
+      .where(and(eq(schema.sessions.idHash, hash), gt(schema.sessions.expiresAt, now)))
+      .limit(1);
+    return row;
+  };
+
+  const idHash = hashId(secrets.current, raw);
+  let row = await find(idHash);
+  if (!row && secrets.previous) {
+    // Made before the secret rotated: re-key it, so the old secret can be retired.
+    const oldHash = hashId(secrets.previous, raw);
+    row = await find(oldHash);
+    if (row) await db.update(schema.sessions).set({ idHash }).where(eq(schema.sessions.idHash, oldHash));
+  }
   if (!row) return null;
 
   let expiresAt = row.expiresAt;
