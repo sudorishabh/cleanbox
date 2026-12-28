@@ -5,7 +5,8 @@ import { randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { Redis } from "ioredis";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { getBodies, markSyncFailed, mailboxContext, saveThread, syncPage, tokenColumns, type SyncJob } from "../src";
+import { ProviderError } from "@clearbox/providers";
+import { failSyncJob, getBodies, markSyncFailed, mailboxContext, runSyncJob, saveThread, syncPage, tokenColumns, type SyncJob } from "../src";
 import { fakeProvider } from "./fake-provider";
 import { hoursAgo, ME, meta, mine, NOW } from "./meta";
 
@@ -176,5 +177,47 @@ describe.skipIf(!url)("mail sync (integration)", () => {
     const stored = await mailbox();
     expect(stored.tokenExpiresAt.getTime()).toBeGreaterThan(Date.now() + 3_000_000);
     expect(stored.tokenCiphertext.toString("utf8")).not.toContain("fresh");
+  });
+
+  describe("runSyncJob", () => {
+    const withRedis = (provider: ReturnType<typeof fakeProvider>["provider"]) => ({ ...deps(provider), redis });
+    const lock = () => redis.get(`cb:lock:sync:${mailboxId}`);
+
+    it("holds the mailbox for the whole chain and frees it at the end", async () => {
+      const { provider } = fakeProvider({ t1: [meta()], t2: [meta()], t3: [meta()] });
+      const first = await runSyncJob(withRedis(provider), job(), "start-1");
+      expect(first).toMatchObject({ outcome: "next", next: { lock: "start-1" } });
+      expect(await lock()).toBe("start-1");
+
+      // A second sync while the chain runs is dropped.
+      expect(await runSyncJob(withRedis(provider), { ...job(), kind: "recent" }, "start-2")).toEqual({ outcome: "busy" });
+
+      const next = (first as { next: SyncJob }).next;
+      expect(await runSyncJob(withRedis(provider), next, "page-2")).toEqual({ outcome: "done" });
+      expect(await lock()).toBeNull();
+    });
+
+    it("lets a retry of the first page take the lock it already holds", async () => {
+      const { provider } = fakeProvider({ t1: [meta()] });
+      const failing = { ...provider, getThread: () => Promise.reject(new ProviderError("transient", "threads.get returned 503")) };
+      await expect(runSyncJob(withRedis(failing), job(), "start-1")).rejects.toThrow(ProviderError);
+      expect(await lock()).toBe("start-1");
+      expect(await runSyncJob(withRedis(provider), job(), "start-1")).toEqual({ outcome: "done" });
+    });
+
+    it("disconnects the mailbox when access is revoked", async () => {
+      const { provider } = fakeProvider({ t1: [meta()] });
+      const revoked = { ...provider, listThreadIds: () => Promise.reject(new ProviderError("auth-revoked", "threads.list returned 401")) };
+      expect(await runSyncJob(withRedis(revoked), job(), "start-1")).toEqual({ outcome: "disconnected" });
+      expect((await mailbox()).syncState).toBe("disconnected");
+      expect(await lock()).toBeNull();
+    });
+
+    it("records the error and frees the mailbox after the last attempt", async () => {
+      await redis.set(`cb:lock:sync:${mailboxId}`, "start-1");
+      await failSyncJob({ db: db(), redis }, job(), "start-1");
+      expect((await mailbox()).syncState).toBe("error");
+      expect(await lock()).toBeNull();
+    });
   });
 });

@@ -10,3 +10,5 @@ export {
   tokenColumns,
   type MailboxRow,
 } from "./tokens";
+export { failSyncJob, releaseSyncLock, runSyncJob, type SyncRunResult } from "./runner";
+export { createSyncQueue, isPermanentSyncError, SYNC_ATTEMPTS, SYNC_PAGE_JOB, syncBackoff, type SyncQueue } from "./queue";

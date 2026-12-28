@@ -29,6 +29,8 @@ export interface SyncJob {
   pageToken?: string;
   processed: number;
   estimatedTotal?: number;
+  /** The lock token of the chain this page belongs to (set by runSyncJob). */
+  lock?: string;
 }
 
 export type SyncPageResult = { next: SyncJob } | { done: true } | { stopped: "missing" | "disconnected" };
