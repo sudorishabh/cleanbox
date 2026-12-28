@@ -205,7 +205,8 @@ export async function syncChanges(deps: SyncDeps, mailboxId: string): Promise<Sy
   const loaded = await loadMailbox(deps, mailboxId);
   if (loaded.stopped) return { stopped: loaded.stopped };
   const { mailbox, provider, ctx } = loaded;
-  if (!mailbox.historyCursor) return { resync: true };
+  // No cursor, or a first sync that never finished: the window itself was never fully read.
+  if (!mailbox.historyCursor || !mailbox.lastSyncedAt) return { resync: true };
 
   const changes = await provider.getChanges(ctx, mailbox.historyCursor);
   if (changes.kind === "resync-required") return { resync: true };

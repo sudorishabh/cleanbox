@@ -306,8 +306,10 @@ describe.skipIf(!url)("mail sync (integration)", () => {
       expect(await redis.get(`cb:lock:sync:${mailboxId}`)).toBeNull();
     });
 
-    it("needs a resync when the first sync never set a cursor", async () => {
+    it("needs a resync when the first sync never set a cursor, or never finished", async () => {
       const { provider } = fakeProvider({});
+      expect(await syncPage(withRedis(provider), changesJob())).toEqual({ resync: true });
+      await db().update(schema.mailboxes).set({ historyCursor: "history-1" }).where(eq(schema.mailboxes.id, mailboxId));
       expect(await syncPage(withRedis(provider), changesJob())).toEqual({ resync: true });
     });
 

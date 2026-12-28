@@ -1,15 +1,19 @@
 import { schema, type Database } from "@clearbox/db";
 import { ProviderError } from "@clearbox/providers";
-import { and, eq, inArray, isNotNull, isNull, lt, ne, or } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, lt, ne, or } from "drizzle-orm";
 import { loadMailbox, type SyncDeps } from "./sync";
 import { markDisconnected } from "./tokens";
 
-/** Mailboxes the one-minute poll reads changes for: synced before, and not waiting on a reconnect. */
+/**
+ * Mailboxes the one-minute poll reads changes for: any with a cursor, unless waiting on a
+ * reconnect. One still in its first sync is polled too: the sync lock drops the poll while
+ * the first sync runs, and a mailbox left showing "Syncing" recovers on the next poll.
+ */
 export async function mailboxesToPoll(db: Database): Promise<string[]> {
   const rows = await db
     .select({ id: schema.mailboxes.id })
     .from(schema.mailboxes)
-    .where(and(isNotNull(schema.mailboxes.historyCursor), inArray(schema.mailboxes.syncState, ["synced", "error"])));
+    .where(and(isNotNull(schema.mailboxes.historyCursor), ne(schema.mailboxes.syncState, "disconnected")));
   return rows.map((r) => r.id);
 }
 

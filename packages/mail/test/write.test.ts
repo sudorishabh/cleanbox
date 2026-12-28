@@ -268,10 +268,11 @@ describe.skipIf(!url)("writing to the provider (integration)", () => {
   });
 
   describe("polling and push", () => {
-    it("polls synced and failed mailboxes, not ones syncing for the first time or disconnected", async () => {
-      expect(await mailboxesToPoll(db())).toEqual([mailboxId]);
-      await setMailbox({ syncState: "error" });
-      expect(await mailboxesToPoll(db())).toEqual([mailboxId]);
+    it("polls every mailbox with a cursor, except disconnected ones", async () => {
+      for (const syncState of ["synced", "error", "syncing"] as const) {
+        await setMailbox({ syncState });
+        expect(await mailboxesToPoll(db())).toEqual([mailboxId]);
+      }
       await setMailbox({ syncState: "disconnected" });
       expect(await mailboxesToPoll(db())).toEqual([]);
       await setMailbox({ syncState: "syncing", historyCursor: null });
