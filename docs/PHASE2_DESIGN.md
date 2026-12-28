@@ -1243,6 +1243,13 @@ Decisions made while building M2, within the plan above:
 - **Edits stay in Clearbox until M3.** `PATCH /threads` and `POST /threads/restore` update the database (read, star, status, snooze, priority, type) but don't queue provider actions yet, so Gmail doesn't see them. "Sync now" re-reads recent threads from Gmail, so Gmail's read and star state wins there. M3 adds the provider-actions queue behind the same endpoints.
 - **Sorting without AI:** user rules aren't stored on the server yet (Settings is still local), so M2 sorts by signals only: spam label, List-Unsubscribe and List-Id, Gmail's category labels, calendar parts and receipt patterns. `responseExpectation` uses the heuristic in §5 step 4, plus: a direct message from a person (not a list or no-reply sender) expects a reply from me, and my own last message expects one from others.
 - **Features that are still sample data** (the briefing, meetings, follow-ups, weekly stats, AI summaries and smart replies) show empty states in real mode instead of mock content about threads that don't exist.
+- **One sync page per job.** A page of 50 threads is one BullMQ job and the next page is a new job, so each page retries on its own. A Redis lock per mailbox, held by the chain's first job, keeps two syncs of one mailbox from overlapping; a sync that finds the mailbox busy is dropped. Retries honor Retry-After and stop at once on revoked access, which marks the mailbox disconnected.
+- **Undo restores a snapshot.** `PATCH /threads` saves each thread's previous state (status, type, priority, locks, read, star, snooze) in Redis for 10 minutes, and `POST /threads/restore` puts exactly that back. Re-applying the client's copy would wrongly lock the type and priority as the user's choice.
+- **Labels and VIPs aren't on the server yet** (they live in local Settings). A list filtered by them is empty, and label edits are accepted but not stored.
+- **Search uses Gmail's own search** (`q`), then shows the synced threads it found, up to 100 per mailbox. Older mail outside the synced window isn't shown.
+- **Spam shows when asked for.** Spam is always `done` (it's out of the inbox), so a filter for the spam type now includes done threads, on the server and in `matchesFilter`.
+- **The inbox list pages**, 50 threads at a time, and loads more as the end of the list scrolls into view.
+- **Status is computed when a thread is saved.** Snoozes waking up and follow-ups falling due need the timers in Milestone 7; until then they change at the next sync or edit.
 
 ---
 
