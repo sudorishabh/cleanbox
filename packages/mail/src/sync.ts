@@ -75,7 +75,7 @@ async function mapLimit<T>(items: T[], limit: number, fn: (item: T) => Promise<v
   );
 }
 
-async function loadMailbox(deps: SyncDeps, mailboxId: string) {
+export async function loadMailbox(deps: SyncDeps, mailboxId: string) {
   const [mailbox] = await deps.db.select().from(schema.mailboxes).where(eq(schema.mailboxes.id, mailboxId));
   if (!mailbox) return { stopped: "missing" as const };
   if (mailbox.syncState === "disconnected") return { stopped: "disconnected" as const };
@@ -134,7 +134,18 @@ async function readThreads(
   if (deps.redis && threadIds.length + removedIds.length > 0) {
     await publishEvent(deps.redis, mailbox.userId, { type: "threads.changed", threadIds, removedIds });
   }
-  return { count: providerThreadIds.length };
+  return { threadIds };
+}
+
+/**
+ * Re-reads some threads of a mailbox now, outside any sync chain: after sending, or to
+ * show the provider's state again when an edit couldn't reach it. Returns the thread ids saved.
+ */
+export async function refreshThreads(deps: SyncDeps, mailboxId: string, providerThreadIds: string[]): Promise<string[]> {
+  const loaded = await loadMailbox(deps, mailboxId);
+  if (loaded.stopped) return [];
+  const { threadIds } = await readThreads(deps, loaded.mailbox, loaded.provider, loaded.ctx, providerThreadIds, deps.now?.() ?? new Date());
+  return threadIds;
 }
 
 async function setMailbox(deps: SyncDeps, mailbox: MailboxRow, values: Partial<typeof schema.mailboxes.$inferInsert>) {
