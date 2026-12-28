@@ -227,6 +227,101 @@ describe.skipIf(!hasServices)("sign-in with Google and Microsoft (integration)",
     });
   });
 
+  describe("linking a provider from Settings", () => {
+    /** Signs in, then runs the link flow for `method` with the claims, in that session. */
+    async function link(
+      method: "google" | "microsoft",
+      claims: (nonce: string) => JWTPayload,
+      session: { cookie: string; csrf: string },
+      finishWith?: string,
+    ) {
+      const begin = await t.app.inject({
+        method: "POST",
+        url: `/v1/auth/${method}/link`,
+        cookies: { cb_session: session.cookie },
+        headers: { origin: "http://localhost:3000", "x-csrf-token": session.csrf },
+      });
+      expect(begin.statusCode).toBe(200);
+      const authorize = new URL(begin.json().url);
+      const stateCookie = begin.cookies.find((c) => c.name === "cb_oauth_state")!;
+      nextIdToken = () => sign(claims(authorize.searchParams.get("nonce")!));
+      return t.app.inject({
+        method: "GET",
+        url: `/v1/auth/${method}/callback?code=auth-code&state=${authorize.searchParams.get("state")}`,
+        cookies: { cb_oauth_state: stateCookie.value, cb_session: finishWith ?? session.cookie },
+      });
+    }
+
+    async function signedIn(method: "google" | "microsoft", claims: (nonce: string) => JWTPayload) {
+      const { callback } = await signInWith(method, claims);
+      const cookie = sessionOf(callback)!;
+      const me = await t.app.inject({ method: "GET", url: "/v1/me", cookies: { cb_session: cookie } });
+      return { cookie, csrf: me.json().csrfToken as string, userId: me.json().user.id as string };
+    }
+
+    it("adds Microsoft to a Google account, and both then sign in to it", async () => {
+      const session = await signedIn("google", google());
+      const res = await link("microsoft", microsoft(), session);
+      expect(res.headers.location).toBe("http://localhost:3000/settings?linked=microsoft");
+
+      const me = await t.app.inject({ method: "GET", url: "/v1/me", cookies: { cb_session: session.cookie } });
+      expect(me.json().identities).toEqual([
+        { method: "google", email: "alex@example.com" },
+        { method: "microsoft", email: "alex@example.com" },
+      ]);
+      const viaMicrosoft = await signInWith("microsoft", microsoft());
+      expect((await meFor(sessionOf(viaMicrosoft.callback)!)).id).toBe(session.userId);
+    });
+
+    it("needs the CSRF token to start", async () => {
+      const session = await signedIn("google", google());
+      const res = await t.app.inject({
+        method: "POST",
+        url: "/v1/auth/microsoft/link",
+        cookies: { cb_session: session.cookie },
+        headers: { origin: "http://localhost:3000" },
+      });
+      expect(res.statusCode).toBe(403);
+    });
+
+    it("needs a signed-in user to start", async () => {
+      const res = await t.app.inject({
+        method: "POST",
+        url: "/v1/auth/microsoft/link",
+        headers: { origin: "http://localhost:3000" },
+      });
+      expect(res.statusCode).toBe(401);
+    });
+
+    it("refuses to finish in a different session from the one that started it", async () => {
+      const session = await signedIn("google", google());
+      const other = await signedIn("google", google({ sub: "google-sub-2", email: "sam@example.com" }));
+      const res = await link("microsoft", microsoft(), session, other.cookie);
+      expect(res.headers.location).toBe("http://localhost:3000/settings?link_error=session_changed");
+      expect(tokenRequests).toHaveLength(2); // Only the two sign-ins reached the token endpoint.
+    });
+
+    it("refuses an identity that already signs in to another account", async () => {
+      await signedIn("microsoft", microsoft({ preferred_username: "sam@example.com" }));
+      const session = await signedIn("google", google());
+      const res = await link("microsoft", microsoft(), session);
+      expect(res.headers.location).toBe("http://localhost:3000/settings?link_error=identity_in_use");
+    });
+
+    it("refuses a second account at a provider already linked", async () => {
+      const session = await signedIn("google", google());
+      const res = await link("google", google({ sub: "google-sub-2" }), session);
+      expect(res.headers.location).toBe("http://localhost:3000/settings?link_error=already_linked");
+    });
+
+    it("lets the Microsoft-first owner join their accounts by linking, not by email", async () => {
+      const session = await signedIn("microsoft", microsoft());
+      const res = await link("google", google(), session);
+      expect(res.headers.location).toBe("http://localhost:3000/settings?linked=google");
+      expect(await t.db.select().from(schema.users)).toHaveLength(1);
+    });
+  });
+
   it.each([
     ["a wrong nonce", google({ nonce: "other" })],
     ["a wrong audience", google({ aud: "someone-else" })],

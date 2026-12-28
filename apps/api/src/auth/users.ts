@@ -101,3 +101,43 @@ export async function findOrCreateUser(
     return { userId: user!.id, created: true };
   });
 }
+
+export class LinkError extends Error {
+  constructor(readonly code: "identity_in_use" | "already_linked") {
+    super(code);
+    this.name = "LinkError";
+  }
+}
+
+/**
+ * Adds a sign-in method to the signed-in user's account. This is the only way an
+ * identity joins an account without verified emails on both sides, because the person
+ * proved control of both by being signed in to one and completing the other.
+ */
+export async function linkIdentity(
+  db: Database,
+  userId: string,
+  identity: OidcIdentity,
+  auditKey: string,
+  requestId?: string,
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    const known = await findIdentity(tx, identity);
+    if (known) {
+      if (known.userId !== userId) throw new LinkError("identity_in_use");
+      return; // Already linked to this account.
+    }
+    const [sameProvider] = await tx
+      .select({ id: schema.authIdentities.id })
+      .from(schema.authIdentities)
+      .where(and(eq(schema.authIdentities.userId, userId), eq(schema.authIdentities.method, identity.method)));
+    if (sameProvider) throw new LinkError("already_linked");
+
+    await tx.insert(schema.authIdentities).values(identityValues(userId, identity));
+    await tx.insert(schema.auditLog).values({
+      userRef: auditUserRef(auditKey, userId),
+      action: "identity.link",
+      requestId,
+    });
+  });
+}

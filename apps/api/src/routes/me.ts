@@ -20,7 +20,12 @@ export async function meRoutes(app: FastifyInstance) {
       .from(schema.users)
       .where(eq(schema.users.id, session.userId));
     if (!user) throw new HttpError(401, "unauthenticated", "Sign in to continue.");
-    return { user, csrfToken: session.csrfToken };
+    const identities = await db
+      .select({ method: schema.authIdentities.method, email: schema.authIdentities.email })
+      .from(schema.authIdentities)
+      .where(eq(schema.authIdentities.userId, session.userId))
+      .orderBy(schema.authIdentities.createdAt);
+    return { user, identities, csrfToken: session.csrfToken };
   });
 
   app.post("/auth/logout", { preHandler: requireSession }, async (request, reply) => {

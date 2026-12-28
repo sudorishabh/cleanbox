@@ -4,17 +4,19 @@ import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 import { OidcError, type LoginMethod, type OidcProvider } from "../auth/oidc";
 import { createSession } from "../auth/sessions";
-import { AccountConflictError, findOrCreateUser } from "../auth/users";
-import { setSessionCookie } from "../plugins/session";
+import { HttpError } from "../plugins/errors";
+import { AccountConflictError, findOrCreateUser, LinkError, linkIdentity } from "../auth/users";
+import { requireSession, setSessionCookie } from "../plugins/session";
 
 const STATE_TTL_SECONDS = 600;
 const STATE_COOKIE = "cb_oauth_state";
 
-interface PendingLogin {
+interface PendingAuth {
   method: LoginMethod;
   codeVerifier: string;
   nonce: string;
-  redirect: string;
+  /** Sign in, or add this provider to the account of `userId` (who started it while signed in). */
+  intent: { kind: "login"; redirect: string } | { kind: "link"; userId: string };
 }
 
 const Method = z.object({ method: z.enum(["google", "microsoft"]) });
@@ -42,32 +44,43 @@ export async function authRoutes(app: FastifyInstance, opts: { providers: Partia
     maxAge: STATE_TTL_SECONDS,
   };
 
-  const failTo = (reply: FastifyReply, code: string) => {
+  const failTo = (reply: FastifyReply, code: string, page: "/sign-in" | "/settings" = "/sign-in") => {
     reply.clearCookie(STATE_COOKIE, stateCookieOptions);
-    return reply.redirect(`${config.webOrigin}/sign-in?error=${encodeURIComponent(code)}`, 303);
+    const param = page === "/settings" ? "link_error" : "error";
+    return reply.redirect(`${config.webOrigin}${page}?${param}=${encodeURIComponent(code)}`, 303);
   };
 
   const limits = { rateLimit: { max: 20, timeWindow: "1 minute" } };
+
+  /** Stores the pending request, binds its state to this browser and returns the provider URL. */
+  async function begin(reply: FastifyReply, provider: OidcProvider, intent: PendingAuth["intent"]) {
+    const state = randomToken(32);
+    const pending: PendingAuth = { method: provider.method, codeVerifier: randomToken(48), nonce: randomToken(32), intent };
+    await redis.set(`oauth:login:${state}`, JSON.stringify(pending), "EX", STATE_TTL_SECONDS);
+    // Ties the state to this browser, so a link with someone else's state can't sign you in.
+    reply.setCookie(STATE_COOKIE, state, stateCookieOptions);
+    return provider.authorizeUrl({
+      state,
+      nonce: pending.nonce,
+      codeVerifier: pending.codeVerifier,
+      redirectUri: redirectUri(provider.method),
+    });
+  }
 
   app.get("/auth/:method/start", { config: limits }, async (request, reply) => {
     const { method } = Method.parse(request.params);
     const provider = opts.providers[method];
     if (!provider) return failTo(reply, "provider_not_configured");
+    const redirect = safeRedirectPath(StartQuery.parse(request.query).redirect);
+    return reply.redirect(await begin(reply, provider, { kind: "login", redirect }), 302);
+  });
 
-    const state = randomToken(32);
-    const pending: PendingLogin = {
-      method,
-      codeVerifier: randomToken(48),
-      nonce: randomToken(32),
-      redirect: safeRedirectPath(StartQuery.parse(request.query).redirect),
-    };
-    await redis.set(`oauth:login:${state}`, JSON.stringify(pending), "EX", STATE_TTL_SECONDS);
-    // Ties the state to this browser, so a link with someone else's state can't sign you in.
-    reply.setCookie(STATE_COOKIE, state, stateCookieOptions);
-    return reply.redirect(
-      provider.authorizeUrl({ state, nonce: pending.nonce, codeVerifier: pending.codeVerifier, redirectUri: redirectUri(method) }),
-      302,
-    );
+  // A POST with the CSRF token, so another site can't start a link in your session.
+  app.post("/auth/:method/link", { config: limits, preHandler: requireSession }, async (request, reply) => {
+    const { method } = Method.parse(request.params);
+    const provider = opts.providers[method];
+    if (!provider) throw new HttpError(404, "provider_not_configured", "This sign-in method isn't set up.");
+    return { url: await begin(reply, provider, { kind: "link", userId: request.session!.userId }) };
   });
 
   app.get("/auth/:method/callback", { config: limits }, async (request, reply) => {
@@ -75,17 +88,24 @@ export async function authRoutes(app: FastifyInstance, opts: { providers: Partia
     const query = CallbackQuery.parse(request.query);
     const provider = opts.providers[method];
     if (!provider) return failTo(reply, "provider_not_configured");
-    if (query.error) return failTo(reply, query.error === "access_denied" ? "access_denied" : "provider_error");
-    if (!query.code || !query.state) return failTo(reply, "invalid_callback");
 
     const cookieState = request.cookies[STATE_COOKIE];
-    if (!cookieState || !safeEqual(cookieState, query.state)) return failTo(reply, "state_mismatch");
-
     // GETDEL makes each state single-use.
-    const stored = await redis.getdel(`oauth:login:${query.state}`);
-    if (!stored) return failTo(reply, "state_expired");
-    const pending = JSON.parse(stored) as PendingLogin;
-    if (pending.method !== method) return failTo(reply, "state_mismatch");
+    const stored = query.state && cookieState && safeEqual(cookieState, query.state)
+      ? await redis.getdel(`oauth:login:${query.state}`)
+      : null;
+    const pending = stored ? (JSON.parse(stored) as PendingAuth) : null;
+    const page = pending?.intent.kind === "link" ? "/settings" : "/sign-in";
+
+    if (query.error) return failTo(reply, query.error === "access_denied" ? "access_denied" : "provider_error", page);
+    if (!query.code || !query.state) return failTo(reply, "invalid_callback");
+    if (!cookieState || !safeEqual(cookieState, query.state)) return failTo(reply, "state_mismatch");
+    if (!pending) return failTo(reply, "state_expired");
+    if (pending.method !== method) return failTo(reply, "state_mismatch", page);
+    // A link finishes only in the session that started it.
+    if (pending.intent.kind === "link" && request.session?.userId !== pending.intent.userId) {
+      return failTo(reply, "session_changed", page);
+    }
 
     try {
       const identity = await provider.exchange({
@@ -94,16 +114,24 @@ export async function authRoutes(app: FastifyInstance, opts: { providers: Partia
         redirectUri: redirectUri(method),
         nonce: pending.nonce,
       });
+
+      if (pending.intent.kind === "link") {
+        await linkIdentity(db, pending.intent.userId, identity, config.auditHmacKey, request.id);
+        reply.clearCookie(STATE_COOKIE, stateCookieOptions);
+        return reply.redirect(`${config.webOrigin}/settings?linked=${method}`, 303);
+      }
+
       const { userId } = await findOrCreateUser(db, identity, config.auditHmacKey, request.id);
       const session = await createSession(db, config.sessionSecret, userId);
       reply.clearCookie(STATE_COOKIE, stateCookieOptions);
       setSessionCookie(reply, config, session.cookieValue, session.expiresAt);
-      return reply.redirect(`${config.webOrigin}${pending.redirect}`, 303);
+      return reply.redirect(`${config.webOrigin}${pending.intent.redirect}`, 303);
     } catch (error) {
-      if (error instanceof AccountConflictError) return failTo(reply, "email_in_use");
+      if (error instanceof AccountConflictError) return failTo(reply, "email_in_use", page);
+      if (error instanceof LinkError) return failTo(reply, error.code, page);
       if (error instanceof OidcError) {
         request.log.warn({ code: error.code, method }, "sign-in failed");
-        return failTo(reply, "sign_in_failed");
+        return failTo(reply, "sign_in_failed", page);
       }
       throw error;
     }
