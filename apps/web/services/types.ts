@@ -72,8 +72,56 @@ export interface EmailService {
   /** Turns natural language into structured filters. */
   parseSearch(text: string): Promise<ThreadFilter>;
   unsubscribe(threadId: ID): Promise<void>;
-  /** The mock records it on the thread. Sending through the provider arrives in Milestone 3. */
-  send(email: OutgoingEmail): Promise<{ threadId?: ID; scheduledFor?: string }>;
+  /**
+   * Sends now, or with `scheduledFor` saves it as a draft at the provider to send then
+   * (`scheduledId` cancels it). The mock records it on the thread.
+   */
+  send(email: OutgoingEmail): Promise<{ threadId?: ID; scheduledFor?: string; scheduledId?: ID }>;
+}
+
+/** Notices from the server. They carry a kind and a thread link; the app words them. */
+export type NotificationKind =
+  | "send_later_failed"
+  | "send_later_draft_missing"
+  | "follow_up_due"
+  | "snooze_wake"
+  | "meeting_change"
+  | "needs_reply";
+
+export interface AppNotification {
+  id: ID;
+  kind: NotificationKind;
+  threadId: ID | null;
+  createdAt: string;
+  readAt: string | null;
+}
+
+/** A Send later message waiting for its time. Its content lives in the provider's Drafts. */
+export interface ScheduledSend {
+  id: ID;
+  accountId: ID;
+  threadId: ID | null;
+  sendAt: string;
+  state: "scheduled" | "sending";
+}
+
+export interface ActivityService {
+  listNotifications(): Promise<{ notifications: AppNotification[]; unreadCount: number }>;
+  markNotificationsRead(ids: ID[]): Promise<void>;
+  listScheduled(): Promise<ScheduledSend[]>;
+  /** Stops the send; the draft stays in the provider's Drafts folder. */
+  cancelScheduled(id: ID): Promise<void>;
+}
+
+/** What changed on the server, by id: the app refetches what it shows. */
+export type LiveEvent =
+  | { type: "threads.changed"; threadIds: ID[]; removedIds: ID[] }
+  | { type: "mailbox.updated"; mailboxId: ID }
+  | { type: "notification.created"; notificationId: ID };
+
+export interface LiveService {
+  /** Calls `onEvent` for each change until the returned function is called. */
+  subscribe(onEvent: (event: LiveEvent) => void): () => void;
 }
 
 export interface SyncProgress {

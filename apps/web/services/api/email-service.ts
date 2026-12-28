@@ -70,7 +70,14 @@ export const apiEmailService: EmailService = {
     return { query: text.trim() };
   },
 
+  async send(email) {
+    const res = await apiFetch<{ threadId?: string | null; id?: string; scheduledFor?: string }>("/messages", {
+      method: "POST",
+      body: JSON.stringify({ ...email, cc: email.cc ?? [] }),
+    });
+    return { threadId: res.threadId ?? undefined, scheduledFor: res.scheduledFor, scheduledId: res.id };
+  },
+
   setActionItem: later("Action items"),
   unsubscribe: later("Unsubscribing from Clearbox"),
-  send: later("Sending from Clearbox"),
 };

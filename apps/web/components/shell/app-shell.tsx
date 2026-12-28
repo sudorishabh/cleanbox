@@ -7,6 +7,7 @@ import { CommandPalette } from "@/components/command/command-palette";
 import { GlobalHotkeys } from "@/components/command/global-hotkeys";
 import { ShortcutsDialog } from "@/components/command/shortcuts-dialog";
 import { Composer } from "@/components/composer/composer";
+import { useLiveUpdates } from "@/hooks/use-live-updates";
 import { useAccountStore } from "@/stores/account-store";
 import { useInboxStore } from "@/stores/inbox-store";
 import { useSettingsStore } from "@/stores/settings-store";
@@ -23,6 +24,12 @@ function ShellLoading() {
       <LogoMark className="size-8 animate-pulse" />
     </div>
   );
+}
+
+/** Follows server changes while the workspace is open (nothing arrives with sample mail). */
+function LiveUpdates() {
+  useLiveUpdates();
+  return null;
 }
 
 /** Workspace chrome: rail, top bar, account banners and the mobile drawer. */
@@ -75,6 +82,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <CommandPalette />
           <ShortcutsDialog />
           <GlobalHotkeys />
+          <LiveUpdates />
         </>
       )}
     </div>

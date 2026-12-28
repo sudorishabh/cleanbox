@@ -5,7 +5,9 @@ import { Menu, PenSquare, Search } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/common/kbd";
+import { SAMPLE_MAIL } from "@/services";
 import { useUiStore } from "@/stores/ui-store";
+import { ActivityMenu } from "./activity-menu";
 import { isActive, PRIMARY_NAV, SETTINGS_NAV } from "./nav-items";
 import { SyncIndicator } from "./sync-indicator";
 
@@ -58,6 +60,7 @@ export function TopBar() {
       </Button>
 
       <SyncIndicator />
+      {!SAMPLE_MAIL && <ActivityMenu />}
       <Button size="sm" onClick={() => openComposer({ mode: "new" })} aria-label="Compose">
         <PenSquare />
         <span className="hidden sm:inline">Compose</span>
