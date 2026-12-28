@@ -1,7 +1,13 @@
 /**
- * The active service implementations. Swap these exports for real API
- * clients in Phase 2; the UI only imports from this file.
+ * The active service implementations; the UI only imports from this file.
+ * NEXT_PUBLIC_USE_MOCK picks the mock or the real API. Services move to the API one
+ * milestone at a time: sign-in is real from Milestone 1, mail from Milestone 2.
  */
+import { USE_MOCK } from "@/lib/env";
+import { apiAuthService } from "./api/auth-service";
+import { mockAuthService } from "./mock/auth-service";
+
+export const authService = USE_MOCK ? mockAuthService : apiAuthService;
 export { mockAccountService as accountService, mockDevTools as devTools } from "./mock/account-service";
 export { mockAiService as aiService } from "./mock/ai-service";
 export { mockCalendarService as calendarService } from "./mock/calendar-service";

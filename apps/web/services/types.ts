@@ -25,6 +25,24 @@ import type {
  * mock implementations, and a real API client can implement them later.
  */
 
+export type SignInProvider = "google" | "microsoft";
+
+/** The person signed in to Clearbox (separate from their connected mailboxes). */
+export interface SessionUser {
+  id: ID;
+  email: string;
+  name: string | null;
+  timezone: string;
+}
+
+export interface AuthService {
+  /** The signed-in user, or null when there is no valid session. */
+  getSession(): Promise<SessionUser | null>;
+  /** Where the browser goes to sign in; `next` is the app path to return to. */
+  signInUrl(provider: SignInProvider, next?: string): string;
+  signOut(): Promise<void>;
+}
+
 export interface EmailService {
   getThreads(filter: ThreadFilter): Promise<Thread[]>;
   getThread(id: ID): Promise<Thread | null>;

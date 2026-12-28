@@ -1,7 +1,11 @@
+import path from "node:path";
+import { loadEnvConfig } from "@next/env";
 import type { NextConfig } from "next";
 
+// One .env at the repository root serves the web app, the API and the worker.
+loadEnvConfig(path.resolve(__dirname, "../.."));
+
 const nextConfig: NextConfig = {
-  /* config options here */
   experimental: {
     agentFeedback: true,
   },

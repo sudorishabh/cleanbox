@@ -5,8 +5,11 @@ import { CategoriesSettings } from "./categories-settings";
 import { DemoDataSettings } from "./demo-data-settings";
 import { AiSettings, AppearanceSettings, FollowUpSettings, NotificationSettings } from "./preferences-settings";
 import { RulesSettings } from "./rules-settings";
+import { SessionSettings } from "./session-settings";
+import { USE_MOCK } from "@/lib/env";
 
 const SECTIONS = [
+  ...(USE_MOCK ? [] : [{ id: "sign-in", label: "Sign-in" }]),
   { id: "accounts", label: "Accounts" },
   { id: "categories", label: "Categories" },
   { id: "rules", label: "Rules" },
@@ -14,7 +17,7 @@ const SECTIONS = [
   { id: "ai", label: "AI features" },
   { id: "notifications", label: "Notifications" },
   { id: "appearance", label: "Appearance" },
-  { id: "demo-data", label: "Demo data" },
+  ...(USE_MOCK ? [{ id: "demo-data", label: "Demo data" }] : []),
 ];
 
 /** One scrolling page with a jump list; every change saves as you make it. */
@@ -35,6 +38,7 @@ export function SettingsView() {
           <p className="mt-4 px-2.5 text-xs text-muted-foreground">Changes save automatically in this browser.</p>
         </nav>
         <div className="min-w-0 flex-1 space-y-10 pb-16">
+          {!USE_MOCK && <SessionSettings />}
           <AccountsSettings />
           <CategoriesSettings />
           <RulesSettings />
@@ -42,7 +46,7 @@ export function SettingsView() {
           <AiSettings />
           <NotificationSettings />
           <AppearanceSettings />
-          <DemoDataSettings />
+          {USE_MOCK && <DemoDataSettings />}
         </div>
       </div>
     </div>
