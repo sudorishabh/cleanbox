@@ -1,8 +1,9 @@
 name: CI
 
 on:
+  # Every branch push, so a milestone branch is checked before it is merged into main.
   push:
-    branches: [main]
+    branches: ["**"]
   pull_request:
 
 concurrency:
