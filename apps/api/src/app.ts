@@ -17,6 +17,7 @@ import { createOidcProviders, type OidcDeps } from "./auth/oidc";
 import { createSyncQueue, type SyncQueue } from "@clearbox/mail";
 import { createMailProviders, type MailProviders } from "./mail/providers";
 import { mailboxRoutes } from "./routes/mailboxes";
+import { threadRoutes } from "./routes/threads";
 
 export interface AppDeps {
   config: Config;
@@ -88,7 +89,9 @@ export async function buildApp(deps: AppDeps, options: { logger?: boolean } = {}
     async (v1) => {
       await v1.register(meRoutes);
       await v1.register(authRoutes, { providers: createOidcProviders(config, deps.oidc) });
-      await v1.register(mailboxRoutes, { providers: deps.mailProviders ?? createMailProviders(config), syncQueue });
+      const mailProviders = deps.mailProviders ?? createMailProviders(config);
+      await v1.register(mailboxRoutes, { providers: mailProviders, syncQueue });
+      await v1.register(threadRoutes, { providers: mailProviders });
     },
     { prefix: "/v1" },
   );

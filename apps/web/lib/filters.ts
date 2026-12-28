@@ -15,14 +15,17 @@ import {
  * stores (to drop threads optimistically after an action).
  *
  * Default inbox rules: Spam stays hidden unless the filter asks for it. Done
- * stays hidden too, except when searching, which looks through all mail.
+ * stays hidden too, except when searching, which looks through all mail, or
+ * when the filter asks for spam.
  */
 export function matchesFilter(thread: Thread, filter: ThreadFilter): boolean {
   const { statuses, types } = filter;
   const searching = Boolean(filter.query || filter.from);
 
-  if (thread.type === "spam" && !types?.includes("spam")) return false;
-  if (thread.status === "done" && !statuses?.includes("done") && !searching) return false;
+  const askedForSpam = types?.includes("spam") ?? false;
+  if (thread.type === "spam" && !askedForSpam) return false;
+  // Real spam is always done (it's out of the inbox), so asking for spam shows it anyway.
+  if (thread.status === "done" && !statuses?.includes("done") && !searching && !askedForSpam) return false;
 
   if (filter.accountIds?.length && !filter.accountIds.includes(thread.accountId)) return false;
   if (statuses?.length && !statuses.includes(thread.status)) return false;
