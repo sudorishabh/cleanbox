@@ -117,3 +117,29 @@ describe.skipIf(!hasServices)("sessions and CSRF (integration)", () => {
     expect(await resolveSession(t.db, t.config.sessionSecret, s.cookieValue, past)).toBeNull();
   });
 });
+
+describe.skipIf(!hasServices)("secure session cookies chosen by config (integration)", () => {
+  let t: Awaited<ReturnType<typeof createTestApp>>;
+  let raw: string;
+
+  // API_ORIGIN stays http: the cookie follows COOKIE_SECURE, not the request's protocol.
+  beforeAll(async () => {
+    t = await createTestApp({ COOKIE_SECURE: "true" });
+    const [user] = await t.db.insert(schema.users).values({ email: "alex@example.com" }).returning();
+    raw = (await createSession(t.db, t.config.sessionSecret, user!.id)).cookieValue;
+  });
+  afterAll(() => t?.close());
+
+  it("reads only the __Host- cookie", async () => {
+    const plain = await t.app.inject({ method: "GET", url: "/v1/me", cookies: { cb_session: raw } });
+    expect(plain.statusCode).toBe(401);
+    const hosted = await t.app.inject({ method: "GET", url: "/v1/me", cookies: { "__Host-cb_session": raw } });
+    expect(hosted.statusCode).toBe(200);
+  });
+
+  it("clears it with the Secure flag and path /", async () => {
+    const res = await t.app.inject({ method: "GET", url: "/v1/me", cookies: { "__Host-cb_session": "x".repeat(43) } });
+    const cleared = res.cookies.find((c) => c.name === "__Host-cb_session")!;
+    expect(cleared).toMatchObject({ value: "", secure: true, path: "/", httpOnly: true });
+  });
+});

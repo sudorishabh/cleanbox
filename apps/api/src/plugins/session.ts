@@ -17,26 +17,21 @@ declare module "fastify" {
 
 const MUTATING = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
-export function sessionCookieName(config: Config): string {
-  // __Host- requires Secure, which plain-http localhost can't always honour.
-  return config.secureCookies ? "__Host-cb_session" : "cb_session";
-}
-
 export function setSessionCookie(reply: FastifyReply, config: Config, value: string, expiresAt: Date) {
-  reply.setCookie(sessionCookieName(config), value, {
+  reply.setCookie(config.cookies.session, value, {
     path: "/",
     httpOnly: true,
-    secure: config.secureCookies,
+    secure: config.cookies.secure,
     sameSite: "lax",
     expires: expiresAt,
   });
 }
 
 export function clearSessionCookie(reply: FastifyReply, config: Config) {
-  reply.clearCookie(sessionCookieName(config), {
+  reply.clearCookie(config.cookies.session, {
     path: "/",
     httpOnly: true,
-    secure: config.secureCookies,
+    secure: config.cookies.secure,
     sameSite: "lax",
   });
 }
@@ -59,7 +54,7 @@ async function sessionPlugin(app: FastifyInstance) {
   app.decorateRequest("session", null);
 
   app.addHook("onRequest", async (request, reply) => {
-    const raw = request.cookies[sessionCookieName(config)];
+    const raw = request.cookies[config.cookies.session];
     if (raw) {
       request.session = await resolveSession(db, config.sessionSecret, raw);
       if (!request.session) clearSessionCookie(reply, config);

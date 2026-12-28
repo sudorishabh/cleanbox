@@ -3,7 +3,7 @@ import cors from "@fastify/cors";
 import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
 import type { Database } from "@clearbox/db";
-import Fastify, { type FastifyInstance } from "fastify";
+import Fastify, { type FastifyInstance, type FastifyServerOptions } from "fastify";
 import type { Redis } from "ioredis";
 import { randomUUID } from "node:crypto";
 import type { Config } from "./config";
@@ -29,15 +29,19 @@ declare module "fastify" {
   }
 }
 
+const hopsTrusted = (hops: number) => (_address: string, hop: number) => hop < hops;
+
 export async function buildApp(deps: AppDeps, options: { logger?: boolean } = {}): Promise<FastifyInstance> {
   const { config } = deps;
-  const app = Fastify({
+  const serverOptions: FastifyServerOptions = {
     logger: options.logger === false ? false : loggerOptions(config.logLevel, config.env === "development"),
     genReqId: () => randomUUID(),
     requestIdHeader: false,
-    trustProxy: config.env === "production",
+    // A hop count trusts that many proxies nearest the server, as proxy-addr does for a number.
+    trustProxy: typeof config.trustProxy === "number" ? hopsTrusted(config.trustProxy) : config.trustProxy,
     bodyLimit: 256 * 1024,
-  });
+  };
+  const app = Fastify(serverOptions);
 
   app.decorate("deps", deps);
   app.setErrorHandler(errorHandler);
@@ -45,7 +49,7 @@ export async function buildApp(deps: AppDeps, options: { logger?: boolean } = {}
   await app.register(helmet, {
     // The API returns JSON and redirects only, so nothing may be framed or loaded from it.
     contentSecurityPolicy: { directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } },
-    hsts: config.secureCookies ? { maxAge: 31536000, includeSubDomains: true } : false,
+    hsts: config.hsts ? { maxAge: 31536000, includeSubDomains: true } : false,
   });
   await app.register(cors, {
     origin: config.webOrigin,

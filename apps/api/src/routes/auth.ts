@@ -9,7 +9,6 @@ import { AccountConflictError, findOrCreateUser, LinkError, linkIdentity } from 
 import { requireSession, setSessionCookie } from "../plugins/session";
 
 const STATE_TTL_SECONDS = 600;
-const STATE_COOKIE = "cb_oauth_state";
 
 interface PendingAuth {
   method: LoginMethod;
@@ -39,13 +38,13 @@ export async function authRoutes(app: FastifyInstance, opts: { providers: Partia
   const stateCookieOptions = {
     path: "/v1/auth",
     httpOnly: true,
-    secure: config.secureCookies,
+    secure: config.cookies.secure,
     sameSite: "lax" as const,
     maxAge: STATE_TTL_SECONDS,
   };
 
   const failTo = (reply: FastifyReply, code: string, page: "/sign-in" | "/settings" = "/sign-in") => {
-    reply.clearCookie(STATE_COOKIE, stateCookieOptions);
+    reply.clearCookie(config.cookies.oauthState, stateCookieOptions);
     const param = page === "/settings" ? "link_error" : "error";
     return reply.redirect(`${config.webOrigin}${page}?${param}=${encodeURIComponent(code)}`, 303);
   };
@@ -58,7 +57,7 @@ export async function authRoutes(app: FastifyInstance, opts: { providers: Partia
     const pending: PendingAuth = { method: provider.method, codeVerifier: randomToken(48), nonce: randomToken(32), intent };
     await redis.set(`oauth:login:${state}`, JSON.stringify(pending), "EX", STATE_TTL_SECONDS);
     // Ties the state to this browser, so a link with someone else's state can't sign you in.
-    reply.setCookie(STATE_COOKIE, state, stateCookieOptions);
+    reply.setCookie(config.cookies.oauthState, state, stateCookieOptions);
     return provider.authorizeUrl({
       state,
       nonce: pending.nonce,
@@ -89,7 +88,7 @@ export async function authRoutes(app: FastifyInstance, opts: { providers: Partia
     const provider = opts.providers[method];
     if (!provider) return failTo(reply, "provider_not_configured");
 
-    const cookieState = request.cookies[STATE_COOKIE];
+    const cookieState = request.cookies[config.cookies.oauthState];
     // GETDEL makes each state single-use.
     const stored = query.state && cookieState && safeEqual(cookieState, query.state)
       ? await redis.getdel(`oauth:login:${query.state}`)
@@ -117,13 +116,13 @@ export async function authRoutes(app: FastifyInstance, opts: { providers: Partia
 
       if (pending.intent.kind === "link") {
         await linkIdentity(db, pending.intent.userId, identity, config.auditHmacKey, request.id);
-        reply.clearCookie(STATE_COOKIE, stateCookieOptions);
+        reply.clearCookie(config.cookies.oauthState, stateCookieOptions);
         return reply.redirect(`${config.webOrigin}/settings?linked=${method}`, 303);
       }
 
       const { userId } = await findOrCreateUser(db, identity, config.auditHmacKey, request.id);
       const session = await createSession(db, config.sessionSecret, userId);
-      reply.clearCookie(STATE_COOKIE, stateCookieOptions);
+      reply.clearCookie(config.cookies.oauthState, stateCookieOptions);
       setSessionCookie(reply, config, session.cookieValue, session.expiresAt);
       return reply.redirect(`${config.webOrigin}${pending.intent.redirect}`, 303);
     } catch (error) {

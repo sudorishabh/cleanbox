@@ -17,8 +17,23 @@ describe("loadConfig", () => {
     expect(message).not.toContain("short-secret-value");
   });
 
-  it("requires https in production", () => {
-    expect(() => loadConfig(testEnv({ NODE_ENV: "production" }))).toThrow(/https/);
+  const production = (over: Record<string, string> = {}) =>
+    testEnv({ NODE_ENV: "production", API_ORIGIN: "https://api.example.com", TRUST_PROXY: "1", ...over });
+
+  it("starts in production with https, secure cookies and a proxy setting", () => {
+    const config = loadConfig(production());
+    expect(config.cookies).toEqual({ secure: true, session: "__Host-cb_session", oauthState: "__Secure-cb_oauth_state" });
+    expect(config.trustProxy).toBe(1);
+    expect(config.hsts).toBe(true);
+  });
+
+  it.each([
+    ["plain http", { API_ORIGIN: "http://api.example.com" }, /API_ORIGIN/],
+    ["secure cookies turned off", { COOKIE_SECURE: "false" }, /COOKIE_SECURE/],
+    ["no proxy setting", { TRUST_PROXY: "" }, /TRUST_PROXY: required/],
+    ["every proxy trusted", { TRUST_PROXY: "true" }, /TRUST_PROXY: trusting every proxy/],
+  ])("refuses to start in production with %s", (_label, over, error) => {
+    expect(() => loadConfig(production(over))).toThrow(error);
   });
 
   it("leaves a sign-in provider off when its credentials are missing", () => {
@@ -27,8 +42,22 @@ describe("loadConfig", () => {
     expect(config.google?.clientId).toBe("google-client");
   });
 
-  it("uses secure cookies only on https", () => {
-    expect(loadConfig(testEnv()).secureCookies).toBe(false);
-    expect(loadConfig(testEnv({ API_ORIGIN: "https://api.example.com" })).secureCookies).toBe(true);
+  it("picks the cookie name and Secure flag from COOKIE_SECURE, not from the origin", () => {
+    expect(loadConfig(testEnv()).cookies.session).toBe("cb_session");
+    expect(loadConfig(testEnv({ API_ORIGIN: "https://api.example.com" })).cookies.secure).toBe(false);
+    const secure = loadConfig(testEnv({ COOKIE_SECURE: "true" })).cookies;
+    expect(secure).toMatchObject({ secure: true, session: "__Host-cb_session" });
+  });
+
+  it.each([
+    ["false", false],
+    ["2", 2],
+    ["10.0.0.0/8, 192.168.1.4", ["10.0.0.0/8", "192.168.1.4"]],
+  ])("reads TRUST_PROXY=%s", (value, expected) => {
+    expect(loadConfig(testEnv({ TRUST_PROXY: value })).trustProxy).toEqual(expected);
+  });
+
+  it("rejects a TRUST_PROXY it can't read", () => {
+    expect(() => loadConfig(testEnv({ TRUST_PROXY: "my-proxy" }))).toThrow(/TRUST_PROXY/);
   });
 });
