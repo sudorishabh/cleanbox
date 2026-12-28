@@ -1,0 +1,65 @@
+import cookie from "@fastify/cookie";
+import cors from "@fastify/cors";
+import helmet from "@fastify/helmet";
+import rateLimit from "@fastify/rate-limit";
+import type { Database } from "@clearbox/db";
+import Fastify, { type FastifyInstance } from "fastify";
+import type { Redis } from "ioredis";
+import { randomUUID } from "node:crypto";
+import type { Config } from "./config";
+import { loggerOptions } from "./logger";
+import { errorHandler } from "./plugins/errors";
+import { healthRoutes } from "./routes/health";
+
+export interface AppDeps {
+  config: Config;
+  db: Database;
+  redis: Redis;
+}
+
+declare module "fastify" {
+  interface FastifyInstance {
+    deps: AppDeps;
+  }
+}
+
+export async function buildApp(deps: AppDeps, options: { logger?: boolean } = {}): Promise<FastifyInstance> {
+  const { config } = deps;
+  const app = Fastify({
+    logger: options.logger === false ? false : loggerOptions(config.logLevel, config.env === "development"),
+    genReqId: () => randomUUID(),
+    requestIdHeader: false,
+    trustProxy: config.env === "production",
+    bodyLimit: 256 * 1024,
+  });
+
+  app.decorate("deps", deps);
+  app.setErrorHandler(errorHandler);
+
+  await app.register(helmet, {
+    // The API returns JSON and redirects only, so nothing may be framed or loaded from it.
+    contentSecurityPolicy: { directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } },
+    hsts: config.secureCookies ? { maxAge: 31536000, includeSubDomains: true } : false,
+  });
+  await app.register(cors, {
+    origin: config.webOrigin,
+    credentials: true,
+    methods: ["GET", "POST", "PATCH", "PUT", "DELETE"],
+    allowedHeaders: ["content-type", "x-csrf-token"],
+  });
+  await app.register(rateLimit, {
+    global: true,
+    max: 300,
+    timeWindow: "1 minute",
+    redis: deps.redis,
+    nameSpace: "rl:",
+  });
+  await app.register(cookie);
+
+  app.addHook("onSend", async (request, reply) => {
+    reply.header("x-request-id", request.id);
+  });
+
+  await app.register(healthRoutes);
+  return app;
+}

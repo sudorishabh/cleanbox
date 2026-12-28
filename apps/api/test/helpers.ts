@@ -1,0 +1,53 @@
+import { createDb } from "@clearbox/db";
+import { resetTestDatabase } from "@clearbox/db/testing";
+import { randomBytes } from "node:crypto";
+import { Redis } from "ioredis";
+import { buildApp } from "../src/app";
+import { loadConfig } from "../src/config";
+
+export const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
+export const TEST_REDIS_URL = process.env.TEST_REDIS_URL ?? "redis://localhost:6379/15";
+export const hasServices = Boolean(TEST_DATABASE_URL);
+
+const key = () => `1:${randomBytes(32).toString("base64")}`;
+
+export function testEnv(overrides: Record<string, string> = {}): NodeJS.ProcessEnv {
+  return {
+    NODE_ENV: "test",
+    WEB_ORIGIN: "http://localhost:3000",
+    API_ORIGIN: "http://localhost:4000",
+    DATABASE_URL: TEST_DATABASE_URL ?? "postgres://unused/unused_test",
+    REDIS_URL: TEST_REDIS_URL,
+    SESSION_SECRET: randomBytes(32).toString("base64"),
+    TOKEN_ENCRYPTION_KEYS: key(),
+    TOKEN_ENCRYPTION_ACTIVE_VERSION: "1",
+    CONTENT_ENCRYPTION_KEYS: key(),
+    CONTENT_ENCRYPTION_ACTIVE_VERSION: "1",
+    AUDIT_HMAC_KEY: randomBytes(32).toString("base64"),
+    GOOGLE_LOGIN_CLIENT_ID: "google-client",
+    GOOGLE_LOGIN_CLIENT_SECRET: "google-secret",
+    MS_CLIENT_ID: "ms-client",
+    MS_CLIENT_SECRET: "ms-secret",
+    ...overrides,
+  };
+}
+
+/** Builds the app against the test database and a dedicated Redis db (15), both wiped first. */
+export async function createTestApp(overrides: Record<string, string> = {}) {
+  await resetTestDatabase(TEST_DATABASE_URL!);
+  const config = loadConfig(testEnv(overrides));
+  const { db, close } = createDb(config.databaseUrl, { max: 3 });
+  const redis = new Redis(config.redisUrl);
+  await redis.flushdb();
+  const app = await buildApp({ config, db, redis }, { logger: false });
+  return {
+    app,
+    config,
+    db,
+    redis,
+    async close() {
+      await app.close();
+      await Promise.allSettled([close(), redis.quit()]);
+    },
+  };
+}
