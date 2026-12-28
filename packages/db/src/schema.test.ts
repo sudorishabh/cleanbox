@@ -22,7 +22,7 @@ describe.skipIf(!url)("schema (integration)", () => {
   const enc = Buffer.from("ciphertext");
 
   async function seed() {
-    const [user] = await db().insert(s.users).values({ email: "Alex@Example.com" }).returning();
+    const [user] = await db().insert(s.users).values({ email: "Alex@Example.com", emailVerified: true }).returning();
     const [mailbox] = await db()
       .insert(s.mailboxes)
       .values({
@@ -77,9 +77,22 @@ describe.skipIf(!url)("schema (integration)", () => {
     return { user: user!, mailbox: mailbox!, thread: thread!, message: message! };
   }
 
-  it("treats email addresses case-insensitively", async () => {
+  it("lets only one account own a verified address, compared case-insensitively", async () => {
     await seed();
-    await expect(db().insert(s.users).values({ email: "alex@example.COM" })).rejects.toThrow();
+    await expect(db().insert(s.users).values({ email: "alex@example.COM", emailVerified: true })).rejects.toThrow();
+  });
+
+  it("lets an unverified account share an address without reserving it", async () => {
+    await db().insert(s.users).values({ email: "alex@example.com" });
+    await db().insert(s.users).values({ email: "alex@example.com" });
+    await expect(db().insert(s.users).values({ email: "alex@example.com", emailVerified: true })).resolves.toBeDefined();
+  });
+
+  it("allows one identity per provider on an account", async () => {
+    const { user } = await seed();
+    const identity = { userId: user.id, method: "google" as const, email: "alex@example.com", emailVerified: true };
+    await db().insert(s.authIdentities).values({ ...identity, subject: "sub-1" });
+    await expect(db().insert(s.authIdentities).values({ ...identity, subject: "sub-2" })).rejects.toThrow();
   });
 
   it("generates time-ordered uuid v7 ids", async () => {
@@ -143,7 +156,7 @@ describe.skipIf(!url)("schema (integration)", () => {
       db()
         .insert(s.authIdentities)
         // @ts-expect-error — checks the database constraint, not just the type
-        .values({ userId: user.id, method: "magic_link", subject: "x" }),
+        .values({ userId: user.id, method: "magic_link", subject: "x", email: "a@b.c", emailVerified: false }),
     ).rejects.toThrow();
   });
 });

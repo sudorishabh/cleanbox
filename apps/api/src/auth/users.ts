@@ -47,15 +47,19 @@ export async function findOrCreateUser(
         userId: existing.id,
         method: identity.method,
         subject: identity.subject,
+        email: identity.email,
+        emailVerified: identity.emailVerified,
       });
       return { userId: existing.id, created: false };
     }
 
-    const [user] = await tx.insert(schema.users).values({ email: identity.email, name: identity.name }).returning();
+    const [user] = await tx.insert(schema.users).values({ email: identity.email, emailVerified: identity.emailVerified, name: identity.name }).returning();
     await tx.insert(schema.authIdentities).values({
       userId: user!.id,
       method: identity.method,
       subject: identity.subject,
+      email: identity.email,
+      emailVerified: identity.emailVerified,
     });
     await tx.insert(schema.auditLog).values({
       userRef: auditUserRef(auditKey, user!.id),
