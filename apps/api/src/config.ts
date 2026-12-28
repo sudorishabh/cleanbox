@@ -44,6 +44,13 @@ const EnvSchema = z.object({
   MS_CLIENT_ID: optional,
   MS_CLIENT_SECRET: optional,
   MS_TENANT: z.string().default("common"),
+
+  // The mailbox client (Gmail scopes) is separate from sign-in, so sign-in never asks for mail access.
+  GOOGLE_MAIL_CLIENT_ID: optional,
+  GOOGLE_MAIL_CLIENT_SECRET: optional,
+
+  INITIAL_SYNC_DAYS: z.coerce.number().int().min(1).max(365).default(90),
+  BODY_CACHE_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(900),
 });
 
 export interface OAuthClient {
@@ -75,6 +82,10 @@ export interface Config {
   hsts: boolean;
   google?: OAuthClient;
   microsoft?: OAuthClient & { tenant: string };
+  /** Gmail mailbox client; connecting Gmail is off without it. */
+  googleMail?: OAuthClient;
+  initialSyncDays: number;
+  bodyCacheTtlSeconds: number;
 }
 
 /**
@@ -131,6 +142,9 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
     hsts: https,
     google: pair(e.GOOGLE_LOGIN_CLIENT_ID, e.GOOGLE_LOGIN_CLIENT_SECRET),
     microsoft: ms && { ...ms, tenant: e.MS_TENANT },
+    googleMail: pair(e.GOOGLE_MAIL_CLIENT_ID, e.GOOGLE_MAIL_CLIENT_SECRET),
+    initialSyncDays: e.INITIAL_SYNC_DAYS,
+    bodyCacheTtlSeconds: e.BODY_CACHE_TTL_SECONDS,
   };
 }
 

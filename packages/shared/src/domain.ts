@@ -19,7 +19,8 @@ export interface Person {
 // ---------- Accounts ----------
 export type Provider = "gmail" | "outlook";
 export type SyncState = "synced" | "syncing" | "error" | "disconnected";
-export type AccountColor = "coral" | "blue" | "violet" | "teal" | "amber" | "pink";
+export const ACCOUNT_COLORS = ["blue", "coral", "violet", "teal", "amber", "pink"] as const;
+export type AccountColor = (typeof ACCOUNT_COLORS)[number];
 
 export interface Account {
   id: ID;
@@ -32,6 +33,8 @@ export interface Account {
   lastSyncedAt: ISODateString | null;
   errorMessage?: string;
   connectedAt: ISODateString;
+  /** While the first sync runs: how far it got, e.g. "Read 400 of about 1,200 conversations". */
+  syncProgress?: { percent: number; label: string } | null;
 }
 
 // ---------- Categories ----------

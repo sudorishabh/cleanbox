@@ -32,6 +32,12 @@ importers:
       '@clearbox/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@clearbox/mail':
+        specifier: workspace:*
+        version: link:../../packages/mail
+      '@clearbox/providers':
+        specifier: workspace:*
+        version: link:../../packages/providers
       '@clearbox/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -62,6 +68,9 @@ importers:
       jose:
         specifier: ^6.3.1
         version: 6.3.1
+      uuid:
+        specifier: ^14.0.3
+        version: 14.0.3
       zod:
         specifier: ^4.6.7
         version: 4.6.7
