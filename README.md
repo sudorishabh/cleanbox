@@ -60,7 +60,8 @@ project:
 3. **Create the client.** Clients → Create client → **Web application**, with the authorized
    redirect URI `http://localhost:4000/v1/mailboxes/oauth/google/callback`. Put its id and secret in
    `.env` as `GOOGLE_MAIL_CLIENT_ID` and `GOOGLE_MAIL_CLIENT_SECRET`.
-4. **Restart `pnpm dev`.** The API and the worker both read the client.
+4. **Restart `pnpm dev`.** The API and the worker both read the client, and the worker must be
+   running for sync, edits and Send later to reach Gmail.
 5. **Connect.** Open http://localhost:3000, choose Gmail and allow access. Google warns that it
    hasn't verified the app: choose **Continue**, and leave every permission ticked. Clearbox refuses a
    connection without mail access.
@@ -71,16 +72,41 @@ are fetched only when you open a conversation, then cached encrypted in Redis fo
 `BODY_CACHE_TTL_SECONDS` (15 minutes). They are never written to the database, and attachments are
 never downloaded.
 
-What to expect until later milestones:
+Keeping Clearbox and Gmail in step:
+- **Changes in Gmail show within about a minute.** The worker reads each mailbox's Gmail history
+  every minute (no Pub/Sub or tunnel needed locally). Archive a conversation in Gmail and it's marked
+  Done here; move it back to the inbox and it reopens. If Gmail no longer has that history (about a
+  week offline), the worker re-reads the last `INITIAL_SYNC_DAYS` days instead.
+- **Edits here reach Gmail.** Done archives the conversation, marking spam reports it as spam (and
+  changing the type back moves it to the inbox), and read and star match. Undo puts Gmail back too.
+  Snooze, reminders, priority and the other types stay in Clearbox. While an edit is on its way, sync leaves that
+  conversation alone so it doesn't flicker back.
+- **Send and reply** go out through Gmail and land in your Sent folder; replies stay in their
+  conversation.
+- **Send later** saves the message in your Gmail **Drafts** and sends that draft at its time, so
+  edits you make to the draft in Gmail are sent too. Cancel it from the bell menu in the header (the
+  draft stays in Drafts). If you delete the draft, the send is canceled and the bell tells you. A
+  send that keeps failing is retried `SEND_LATER_MAX_ATTEMPTS` (5) times over about half an hour, and
+  then the bell tells you too. The worker has to be running at the send time.
 - **Google expires the access of apps in Testing after 7 days.** The account then shows as
-  disconnected; choose **Reconnect**.
-- **New mail arrives with Sync now** (the sync indicator in the header, or Settings → Accounts).
-  Push updates come in Milestone 3.
-- **Edits stay in Clearbox.** Done, snooze, read, star, type and priority are saved and survive a
-  sync, but Gmail doesn't see them until Milestone 3. After Sync now, Gmail's read and star state wins.
-- **Sorting uses signals only**: Gmail's spam and category labels, mailing-list headers, calendar
-  invites and receipt patterns. AI sorting comes in Milestone 4. The briefing, meetings, follow-ups,
-  weekly charts and AI writing stay empty until their milestones.
+  disconnected; choose **Reconnect**, which picks up from where sync stopped.
+- **Not yet:** AI sorting (Milestone 4: sorting uses Gmail's spam and category labels, list headers,
+  invites and receipt patterns for now), AI writing and the briefing (Milestone 5), and follow-up
+  reminders (Milestone 7, so "Remind me if no reply" is hidden).
+
+#### Gmail push (optional, off by default)
+
+Polling needs nothing extra. Push makes changes show in seconds, but needs a public HTTPS address for
+the API and a Pub/Sub topic (Pub/Sub asks for a billing account; its volume here is tiny):
+
+1. Create a Pub/Sub topic and give `gmail-api-push@system.gserviceaccount.com` the **Pub/Sub
+   Publisher** role on it.
+2. Create a service account for pushes, and a **push** subscription on the topic to
+   `https://<your public API>/v1/webhooks/gmail`, with authentication on, using that service account
+   and the same URL as the audience.
+3. Set `GOOGLE_PUBSUB_TOPIC` (`projects/<project>/topics/<topic>`), `GOOGLE_PUBSUB_PUSH_AUDIENCE` (the
+   URL) and `GOOGLE_PUBSUB_PUSH_SERVICE_ACCOUNT` (its email), then restart. Mailboxes are watched when
+   they connect, and the worker renews watches daily. The minute poll keeps running as a safety net.
 
 ### Session secret rotation
 
