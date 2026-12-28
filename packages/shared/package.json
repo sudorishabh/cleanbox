@@ -10,7 +10,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "gen-key": "node -e \"console.log(require('crypto').randomBytes(32).toString('base64'))\""
+    "gen-key": "node -e \"console.log(require('crypto').randomBytes(32).toString('base64'))\"",
+    "lint": "eslint ."
   },
   "devDependencies": {
     "@types/node": "^24.19.5",
