@@ -3,6 +3,7 @@ import { resetTestDatabase } from "@clearbox/db/testing";
 import { randomBytes } from "node:crypto";
 import { Redis } from "ioredis";
 import { buildApp } from "../src/app";
+import type { OidcDeps } from "../src/auth/oidc";
 import { loadConfig } from "../src/config";
 
 export const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
@@ -33,13 +34,13 @@ export function testEnv(overrides: Record<string, string> = {}): NodeJS.ProcessE
 }
 
 /** Builds the app against the test database and a dedicated Redis db (15), both wiped first. */
-export async function createTestApp(overrides: Record<string, string> = {}) {
+export async function createTestApp(overrides: Record<string, string> = {}, oidc?: OidcDeps) {
   await resetTestDatabase(TEST_DATABASE_URL!);
   const config = loadConfig(testEnv(overrides));
   const { db, close } = createDb(config.databaseUrl, { max: 3 });
   const redis = new Redis(config.redisUrl);
   await redis.flushdb();
-  const app = await buildApp({ config, db, redis }, { logger: false });
+  const app = await buildApp({ config, db, redis, oidc }, { logger: false });
   return {
     app,
     config,

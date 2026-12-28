@@ -12,11 +12,15 @@ import { errorHandler } from "./plugins/errors";
 import { session } from "./plugins/session";
 import { healthRoutes } from "./routes/health";
 import { meRoutes } from "./routes/me";
+import { authRoutes } from "./routes/auth";
+import { createOidcProviders, type OidcDeps } from "./auth/oidc";
 
 export interface AppDeps {
   config: Config;
   db: Database;
   redis: Redis;
+  /** Test hook: local signing keys and a fake fetch for the sign-in providers. */
+  oidc?: OidcDeps;
 }
 
 declare module "fastify" {
@@ -68,6 +72,7 @@ export async function buildApp(deps: AppDeps, options: { logger?: boolean } = {}
   await app.register(
     async (v1) => {
       await v1.register(meRoutes);
+      await v1.register(authRoutes, { providers: createOidcProviders(config, deps.oidc) });
     },
     { prefix: "/v1" },
   );
