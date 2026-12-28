@@ -9,7 +9,9 @@ import { randomUUID } from "node:crypto";
 import type { Config } from "./config";
 import { loggerOptions } from "./logger";
 import { errorHandler } from "./plugins/errors";
+import { session } from "./plugins/session";
 import { healthRoutes } from "./routes/health";
+import { meRoutes } from "./routes/me";
 
 export interface AppDeps {
   config: Config;
@@ -60,6 +62,14 @@ export async function buildApp(deps: AppDeps, options: { logger?: boolean } = {}
     reply.header("x-request-id", request.id);
   });
 
+  await app.register(session);
+
   await app.register(healthRoutes);
+  await app.register(
+    async (v1) => {
+      await v1.register(meRoutes);
+    },
+    { prefix: "/v1" },
+  );
   return app;
 }
