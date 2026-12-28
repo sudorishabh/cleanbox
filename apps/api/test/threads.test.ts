@@ -131,7 +131,7 @@ describe.skipIf(!hasServices)("threads (integration)", () => {
 
   it("filters like the inbox: spam and done hidden, sender, unread and status", async () => {
     await save("spam", [meta({ subject: "Win", isSpam: true, labels: ["SPAM"] })]);
-    await save("news", [meta({ subject: "Weekly digest", from: { name: "Digest", email: "news@letters.com" }, listUnsubscribe: { mailto: "x@letters.com" } })]);
+    await save("news", [meta({ subject: "Weekly digest", from: { name: "Digest", email: "news@letters.com" }, listUnsubscribe: { mailto: "x@letters.com", oneClick: false } })]);
     const done = await save("done", [meta({ subject: "Finished" })]);
     await send("PATCH", "/v1/threads", { ids: [done], patch: { status: "done" } });
 
