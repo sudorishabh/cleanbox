@@ -1251,6 +1251,13 @@ Decisions made while building M2, within the plan above:
 - **The inbox list pages**, 50 threads at a time, and loads more as the end of the list scrolls into view.
 - **Status is computed when a thread is saved.** Snoozes waking up and follow-ups falling due need the timers in Milestone 7; until then they change at the next sync or edit.
 
+### Milestone 3 notes
+
+- **Gmail changes are polled locally; push is built but off.** Pub/Sub needs a billing account on the Google Cloud project and a public tunnel, and hosting is deferred at no cost. So the worker reads each mailbox's change history (`history.list`) every minute. The Pub/Sub webhook (`POST /webhooks/gmail`) and the daily watch renewal are built and tested, and switch on when `GOOGLE_PUBSUB_TOPIC` is set. Both paths enqueue the same incremental sync, so turning push on later is configuration only. A change in Gmail shows in Clearbox within about a minute.
+- **Changes are read by thread.** `getChanges` returns the threads touched since the cursor, and each is re-read with `threads.get`, as in the first sync. A cursor Gmail no longer has (404) starts a resync of the last `INITIAL_SYNC_DAYS`.
+- **An edit on its way to Gmail wins over a sync.** While a provider action is queued for a thread, sync leaves that thread alone, so a poll that lands between the edit and Gmail's update can't undo it.
+- **Moving a thread back to the inbox in Gmail reopens it,** even if it was marked done in Clearbox.
+
 ---
 
 ## 14. Milestones (as briefed; one branch each, merged when CI passes)
@@ -1259,7 +1266,7 @@ Decisions made while building M2, within the plan above:
 | --- | --- | --- |
 | 1 | Monorepo move, API skeleton, the full schema and migrations, app sign-in (Google and Microsoft), sessions and CSRF, field encryption helpers, Docker Compose, CI, the Playwright mock suite | `docker compose up` plus `pnpm dev` lets you sign in locally, and CI is green |
 | 2 | Hosting decision (deferred: local only), Gmail connect, paged initial sync with real progress, the inbox on real data, bodies on demand. Tunnel setup moves to M3, the first milestone that receives webhooks. | Your own Gmail appears in the inbox, sorted by rules and signals only |
-| 3 | Pub/Sub plus history sync, watch renewal, resync fallback, two-way actions, send and reply, Send later through drafts, the Reconnect flow | Archiving in Gmail marks the thread done in the app, and the reverse. A Send later message is delivered at its time, and a deleted draft produces a notification. |
+| 3 | History sync (polled every minute locally; Pub/Sub push built behind config), watch renewal, resync fallback, two-way actions, send and reply, Send later through drafts, the Reconnect flow | Archiving in Gmail marks the thread done in the app, and the reverse. A Send later message is delivered at its time, and a deleted draft produces a notification. |
 | 4 | Classification pipeline with OpenAI, `detectStatus` with every fixture, priority, action items, meeting extraction, Unsure, rate-limited backfill, the classification eval | Statuses are correct on the fixture suite. The eval report covers accuracy per category, latency and cost per email. |
 | 5 | Summaries, smart replies, drafts, rewrite, NL search, briefing, usage limits, the summary eval (luna vs sol) | Every sparkle feature in the UI is backed by the real API. The summary eval report is ready for your decision. |
 | 6 | Outlook adapter: connect, delta sync, webhooks and lifecycle events, actions, send, Send later, calendar | The same contract tests pass for both adapters |
