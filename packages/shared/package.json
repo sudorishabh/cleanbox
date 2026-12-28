@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./domain": "./src/domain.ts",
     "./crypto": "./src/crypto/index.ts"
   },
   "scripts": {

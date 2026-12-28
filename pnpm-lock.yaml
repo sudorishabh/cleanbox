@@ -84,6 +84,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@clearbox/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       '@dnd-kit/core':
         specifier: ^6.3.1
         version: 6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)

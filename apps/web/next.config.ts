@@ -6,6 +6,8 @@ import type { NextConfig } from "next";
 loadEnvConfig(path.resolve(__dirname, "../.."));
 
 const nextConfig: NextConfig = {
+  // Workspace packages ship TypeScript source.
+  transpilePackages: ["@clearbox/shared"],
   experimental: {
     agentFeedback: true,
   },
