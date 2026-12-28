@@ -1,5 +1,14 @@
-import { schema, type Database } from "@clearbox/db";
-import { decryptMailboxTokens, forgetBodies, tokenColumns, type MailboxRow, type SyncQueue } from "@clearbox/mail";
+import { schema } from "@clearbox/db";
+import {
+  decryptMailboxTokens,
+  forgetBodies,
+  mailboxContext,
+  startWatch,
+  syncWindowDays,
+  tokenColumns,
+  type MailboxRow,
+  type SyncQueue,
+} from "@clearbox/mail";
 import { ProviderError, pkceChallenge, type MailProvider, type MailboxProfile, type TokenSet } from "@clearbox/providers";
 import { ACCOUNT_COLORS, type Account, type Provider } from "@clearbox/shared";
 import { randomToken, safeEqual } from "@clearbox/shared/crypto";
@@ -71,12 +80,6 @@ export function defaultDisplayName(email: string): string {
   return label ? label.charAt(0).toUpperCase() + label.slice(1) : "Mail";
 }
 
-async function initialSyncDays(db: Database, userId: string, fallback: number) {
-  const [row] = await db.select({ data: schema.settings.data }).from(schema.settings).where(eq(schema.settings.userId, userId));
-  const days = row?.data?.initialSyncDays;
-  return typeof days === "number" && Number.isInteger(days) && days >= 1 && days <= 365 ? days : fallback;
-}
-
 export async function mailboxRoutes(
   app: FastifyInstance,
   opts: { providers: MailProviders; syncQueue: SyncQueue },
@@ -124,12 +127,31 @@ export async function mailboxRoutes(
     });
   }
 
+  /**
+   * A first sync reads the whole window. Later ones (Sync now, Reconnect) read what changed
+   * since the history cursor, which falls back to re-reading the window if it's too old.
+   */
   async function startSync(mailbox: MailboxRow, kind: "initial" | "recent", now = new Date()) {
+    if (kind === "recent" && mailbox.lastSyncedAt && mailbox.historyCursor) {
+      await syncQueue.enqueue({ mailboxId: mailbox.id, kind: "changes", since: "", processed: 0 });
+      return;
+    }
     const since =
       kind === "recent" && mailbox.lastSyncedAt
         ? new Date(mailbox.lastSyncedAt.getTime() - RECENT_OVERLAP_MS)
-        : new Date(now.getTime() - (await initialSyncDays(db, mailbox.userId, config.initialSyncDays)) * 86_400_000);
+        : new Date(now.getTime() - (await syncWindowDays(db, mailbox.userId, config.initialSyncDays)) * 86_400_000);
     await syncQueue.enqueue({ mailboxId: mailbox.id, kind: mailbox.lastSyncedAt ? kind : "initial", since: since.toISOString(), processed: 0 });
+  }
+
+  /** With push set up, Gmail tells Clearbox about changes. Best effort: the poll covers any gap. */
+  async function watchMailbox(request: FastifyRequest, mailbox: MailboxRow) {
+    if (!config.gmailPush || mailbox.provider !== "gmail") return;
+    const syncDeps = { db, redis, providers: opts.providers, tokenKeys: config.tokenKeys, contentKeys: config.contentKeys };
+    try {
+      await startWatch(syncDeps, mailbox.id, config.gmailPush.topic);
+    } catch (error) {
+      request.log.warn({ code: error instanceof ProviderError ? error.code : "unknown", mailboxId: mailbox.id }, "gmail watch failed");
+    }
   }
 
   app.get("/mailboxes", { preHandler: requireSession }, async (request) => {
@@ -219,6 +241,7 @@ export async function mailboxRoutes(
       return fail("wrong_account");
     }
     await startSync(mailbox, pending.mailboxId ? "recent" : "initial");
+    await watchMailbox(request, mailbox);
     reply.clearCookie(config.cookies.oauthState, stateCookieOptions);
     return reply.redirect(`${config.webOrigin}${returnTo}?mailbox=${mailbox.id}`, 303);
   };
@@ -313,6 +336,13 @@ export async function mailboxRoutes(
     const provider = opts.providers[mailbox.provider];
     // Revoke first, so access ends even if something below fails. Best effort: it may already be revoked.
     if (provider) {
+      if (config.gmailPush && mailbox.syncState !== "disconnected") {
+        try {
+          await provider.stopWatch(mailboxContext({ db, tokenKeys: config.tokenKeys, provider }, mailbox));
+        } catch (error) {
+          request.log.warn({ code: error instanceof ProviderError ? error.code : "unknown" }, "gmail watch stop failed");
+        }
+      }
       try {
         await provider.revoke(decryptMailboxTokens(config.tokenKeys, mailbox).refreshToken);
       } catch (error) {

@@ -65,6 +65,21 @@ describe("loadConfig", () => {
     expect(loadConfig(testEnv({ TRUST_PROXY: value })).trustProxy).toEqual(expected);
   });
 
+  it("turns Gmail push on only with the topic, audience and service account all set", () => {
+    expect(loadConfig(testEnv()).gmailPush).toBeUndefined();
+    const push = {
+      GOOGLE_PUBSUB_TOPIC: "projects/p/topics/gmail",
+      GOOGLE_PUBSUB_PUSH_AUDIENCE: "https://api.example.com/v1/webhooks/gmail",
+      GOOGLE_PUBSUB_PUSH_SERVICE_ACCOUNT: "push@p.iam.gserviceaccount.com",
+    };
+    expect(loadConfig(testEnv(push)).gmailPush).toEqual({
+      topic: push.GOOGLE_PUBSUB_TOPIC,
+      audience: push.GOOGLE_PUBSUB_PUSH_AUDIENCE,
+      serviceAccount: push.GOOGLE_PUBSUB_PUSH_SERVICE_ACCOUNT,
+    });
+    expect(() => loadConfig(testEnv({ GOOGLE_PUBSUB_TOPIC: push.GOOGLE_PUBSUB_TOPIC }))).toThrow(/GOOGLE_PUBSUB_/);
+  });
+
   it("rejects a TRUST_PROXY it can't read", () => {
     expect(() => loadConfig(testEnv({ TRUST_PROXY: "my-proxy" }))).toThrow(/TRUST_PROXY/);
   });

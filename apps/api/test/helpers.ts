@@ -1,6 +1,7 @@
 import { createDb } from "@clearbox/db";
 import { resetTestDatabase } from "@clearbox/db/testing";
 import { randomBytes } from "node:crypto";
+import type { ActionJob, SendJob } from "@clearbox/mail";
 import { Redis } from "ioredis";
 import { buildApp, type AppDeps } from "../src/app";
 import type { OidcDeps } from "../src/auth/oidc";
@@ -44,12 +45,20 @@ export async function createTestApp(
   const { db, close } = createDb(config.databaseUrl, { max: 3 });
   const redis = new Redis(config.redisUrl);
   await redis.flushdb();
-  const app = await buildApp({ config, db, redis, oidc, ...extra }, { logger: false });
+  // Recorded instead of queued, so tests can read what would reach the worker.
+  const queued = { actions: [] as ActionJob[], sends: [] as { job: SendJob; sendAt: Date; attempts: number }[] };
+  const actionQueue = { enqueue: async (jobs: ActionJob[]) => void queued.actions.push(...jobs), close: async () => {} };
+  const sendQueue = {
+    schedule: async (job: SendJob, sendAt: Date, attempts: number) => void queued.sends.push({ job, sendAt, attempts }),
+    close: async () => {},
+  };
+  const app = await buildApp({ config, db, redis, oidc, actionQueue, sendQueue, ...extra }, { logger: false });
   return {
     app,
     config,
     db,
     redis,
+    queued,
     async close() {
       await app.close();
       await Promise.allSettled([close(), redis.quit()]);
