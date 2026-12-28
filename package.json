@@ -1,27 +1,28 @@
 {
-  "name": "email-management-tool",
+  "name": "clearbox",
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
-    "lint": "eslint"
+    "setup:env": "node scripts/setup-env.mjs",
+    "dev": "pnpm --parallel --filter \"./apps/*\" dev",
+    "dev:web": "pnpm --filter @clearbox/web dev",
+    "build": "pnpm -r build",
+    "lint": "pnpm -r lint",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r --workspace-concurrency=1 test",
+    "test:e2e": "pnpm --filter @clearbox/web test:e2e",
+    "db:migrate": "pnpm --filter @clearbox/db db:migrate",
+    "db:generate": "pnpm --filter @clearbox/db db:generate"
   },
-  "dependencies": {
-    "next": "16.5.3",
-    "react": "19.3.1",
-    "react-dom": "19.3.1"
+  "engines": {
+    "node": ">=24"
   },
+  "packageManager": "pnpm@11.1.2",
   "devDependencies": {
-    "@tailwindcss/turbopack": "4.3.3",
-    "@types/node": "^20",
-    "@types/react": "^19",
-    "@types/react-dom": "^19",
-    "eslint": "^10",
-    "eslint-config-next": "16.5.3",
-    "tailwindcss": "4.3.3",
-    "typescript": "^5"
-  },
-  "packageManager": "pnpm@11.1.2"
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.77.0"
+  }
 }

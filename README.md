@@ -1,36 +1,65 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Clearbox
 
-## Getting Started
+One inbox for Gmail and Outlook, sorted by what needs you. See
+[`docs/PHASE2_DESIGN.md`](docs/PHASE2_DESIGN.md) for the architecture, schema and milestones.
 
-First, run the development server:
+## Layout
+
+| Path | What it is |
+| --- | --- |
+| `apps/web` | Next.js app. Runs on mock data unless `NEXT_PUBLIC_USE_MOCK=false`. |
+| `apps/api` | Fastify API: sign-in, sessions, and (from Milestone 2) mail. |
+| `apps/worker` | BullMQ jobs: sync, classification, timers and maintenance. |
+| `packages/db` | Drizzle schema and migrations. |
+| `packages/shared` | Code shared across apps, including the encryption helpers. |
+| `packages/ai` | The only code that talks to OpenAI. For now, the guard that allows only unstored Responses API calls. |
+
+## Run it locally
+
+Needs Node 24, pnpm 11 and Docker.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+pnpm install
+pnpm setup:env        # creates .env and generates the local encryption keys
+docker compose up -d  # Postgres 16 and Redis 7
+pnpm db:migrate
+pnpm dev              # web on :3000, API on :4000, worker
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+To run only the mock demo, with no Docker or API, use `pnpm dev:web`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Sign in for real
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+1. In `.env`, set `NEXT_PUBLIC_USE_MOCK=false`.
+2. Create OAuth clients and put their ids and secrets in `.env`. You can set up just one of them.
+   - **Google** (`GOOGLE_LOGIN_CLIENT_ID`, `GOOGLE_LOGIN_CLIENT_SECRET`): a "Web application" client in Google Cloud.
+     Its authorized redirect URI is `http://localhost:4000/v1/auth/google/callback`.
+   - **Microsoft** (`MS_CLIENT_ID`, `MS_CLIENT_SECRET`): an Entra app registration for "Accounts in any
+     organizational directory and personal Microsoft accounts". Its Web redirect URI is
+     `http://localhost:4000/v1/auth/microsoft/callback`.
+3. Restart `pnpm dev` and open http://localhost:3000.
 
-## Learn More
+Signing in asks only for `openid email profile`. Mailbox access is a separate consent, from Milestone 2.
+Until then the inbox shows sample mail, with a "Demo data" banner.
 
-To learn more about Next.js, take a look at the following resources:
+An account is joined automatically only by verified email on both sides, which in practice means
+never. To use both Google and Microsoft, sign in with one and use **Settings → Sign-in → Link**.
+A Microsoft sign-in whose email already has an account is refused with that advice.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+### Session secret rotation
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Move the current `SESSION_SECRET` to `SESSION_SECRET_PREVIOUS`, set a new `SESSION_SECRET`
+(`pnpm --filter @clearbox/shared gen-key`), and restart. Existing sessions keep working and move to
+the new secret on their next request. Remove `SESSION_SECRET_PREVIOUS` after 30 days.
 
-## Deploy on Vercel
+## Tests
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```bash
+pnpm typecheck && pnpm lint
+pnpm test        # unit tests; database tests run when TEST_DATABASE_URL is set
+TEST_DATABASE_URL=postgres://clearbox:clearbox@localhost:5432/clearbox_test pnpm test
+pnpm test:e2e    # Playwright against the mock app
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Integration tests use the `clearbox_test` database (created by Docker on first start) and Redis
+database 15. They refuse to reset any database whose name doesn't end in `_test`.
