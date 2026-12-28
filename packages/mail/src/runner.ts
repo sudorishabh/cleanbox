@@ -1,6 +1,8 @@
 import { ProviderError } from "@clearbox/providers";
 import type { Redis } from "ioredis";
-import { markSyncFailed, syncPage, type SyncDeps, type SyncJob } from "./sync";
+import { schema } from "@clearbox/db";
+import { eq } from "drizzle-orm";
+import { markSyncFailed, syncPage, syncWindowDays, type SyncDeps, type SyncJob } from "./sync";
 import { markDisconnected } from "./tokens";
 
 /** Long enough for one slow page; each page extends it, so a crashed chain frees the mailbox soon after. */
@@ -34,6 +36,13 @@ export async function runSyncJob(deps: SyncDeps & { redis: Redis }, job: SyncJob
   try {
     const result = await syncPage(deps, job);
     if ("next" in result) return { outcome: "next", next: { ...result.next, lock: token } };
+    if ("resync" in result) {
+      // The history is gone: read the whole window again, still under this chain's lock.
+      const [mailbox] = await deps.db.select({ userId: schema.mailboxes.userId }).from(schema.mailboxes).where(eq(schema.mailboxes.id, job.mailboxId));
+      const days = await syncWindowDays(deps.db, mailbox!.userId, deps.defaultSyncDays ?? 90);
+      const since = new Date((deps.now?.() ?? new Date()).getTime() - days * 86_400_000).toISOString();
+      return { outcome: "next", next: { mailboxId: job.mailboxId, kind: "resync", since, processed: 0, lock: token } };
+    }
     await releaseSyncLock(deps.redis, job.mailboxId, token);
     return { outcome: "done" in result ? "done" : result.stopped };
   } catch (error) {

@@ -1,7 +1,18 @@
 export { classifyThread, isFromMe, type Classification, type UserState } from "./classify";
 export { forgetBodies, getBodies, type BodyDeps } from "./bodies";
 export { saveThread, type SaveContext } from "./store";
-export { markSyncFailed, syncPage, SYNC_FAILED_MESSAGE, type SyncDeps, type SyncJob, type SyncPageResult } from "./sync";
+export {
+  markSyncFailed,
+  syncChanges,
+  syncPage,
+  syncWindowDays,
+  SYNC_FAILED_MESSAGE,
+  type SyncDeps,
+  type SyncJob,
+  type SyncPageResult,
+} from "./sync";
+export { eventStreamKey, publishEvent, type UserEvent } from "./events";
+export { clearPending, markPending, pendingAmong } from "./pending";
 export {
   decryptMailboxTokens,
   DISCONNECTED_MESSAGE,
