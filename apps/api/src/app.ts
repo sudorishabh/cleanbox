@@ -20,6 +20,9 @@ import { mailboxRoutes } from "./routes/mailboxes";
 import { threadRoutes } from "./routes/threads";
 import { messageRoutes } from "./routes/messages";
 import { notificationRoutes } from "./routes/notifications";
+import { eventRoutes } from "./routes/events";
+import { webhookRoutes } from "./routes/webhooks";
+import type { JWTVerifyGetKey } from "jose";
 
 export interface AppDeps {
   config: Config;
@@ -32,6 +35,8 @@ export interface AppDeps {
   syncQueue?: SyncQueue;
   actionQueue?: ActionQueue;
   sendQueue?: SendQueue;
+  /** Test hook: local keys in place of Google's, for signed Pub/Sub pushes. */
+  pushJwks?: JWTVerifyGetKey;
 }
 
 declare module "fastify" {
@@ -100,6 +105,8 @@ export async function buildApp(deps: AppDeps, options: { logger?: boolean } = {}
       await v1.register(threadRoutes, { providers: mailProviders, actionQueue });
       await v1.register(messageRoutes, { providers: mailProviders, sendQueue });
       await v1.register(notificationRoutes);
+      await v1.register(eventRoutes);
+      await v1.register(webhookRoutes, { syncQueue, jwks: deps.pushJwks });
     },
     { prefix: "/v1" },
   );

@@ -38,7 +38,7 @@ export function testEnv(overrides: Record<string, string> = {}): NodeJS.ProcessE
 export async function createTestApp(
   overrides: Record<string, string> = {},
   oidc?: OidcDeps,
-  extra: Pick<AppDeps, "mailProviders" | "syncQueue"> = {},
+  extra: Pick<AppDeps, "mailProviders" | "syncQueue" | "pushJwks"> = {},
 ) {
   await resetTestDatabase(TEST_DATABASE_URL!);
   const config = loadConfig(testEnv(overrides));
