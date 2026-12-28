@@ -61,7 +61,7 @@ describe.skipIf(!url)("mail sync (integration)", () => {
 
   const deps = (provider: ReturnType<typeof fakeProvider>["provider"]) => ({
     db: db(),
-    provider,
+    providers: { gmail: provider },
     tokenKeys,
     contentKeys,
     now: () => NOW,

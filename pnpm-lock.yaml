@@ -205,6 +205,12 @@ importers:
       '@clearbox/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@clearbox/mail':
+        specifier: workspace:*
+        version: link:../../packages/mail
+      '@clearbox/providers':
+        specifier: workspace:*
+        version: link:../../packages/providers
       '@clearbox/shared':
         specifier: workspace:*
         version: link:../../packages/shared

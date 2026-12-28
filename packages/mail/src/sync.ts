@@ -1,5 +1,6 @@
 import { schema, type Database } from "@clearbox/db";
 import { ProviderError, type MailProvider } from "@clearbox/providers";
+import type { Provider } from "@clearbox/shared";
 import type { KeyRing } from "@clearbox/shared/crypto";
 import { eq } from "drizzle-orm";
 import { saveThread } from "./store";
@@ -7,7 +8,8 @@ import { mailboxContext } from "./tokens";
 
 export interface SyncDeps {
   db: Database;
-  provider: MailProvider;
+  /** By mailbox provider; Outlook joins in Milestone 6. */
+  providers: Partial<Record<Provider, MailProvider>>;
   tokenKeys: KeyRing;
   contentKeys: KeyRing;
   now?: () => Date;
@@ -59,11 +61,13 @@ export async function syncPage(deps: SyncDeps, job: SyncJob): Promise<SyncPageRe
   if (!mailbox) return { stopped: "missing" };
   if (mailbox.syncState === "disconnected") return { stopped: "disconnected" };
 
-  const ctx = mailboxContext(deps, mailbox);
+  const provider = deps.providers[mailbox.provider];
+  if (!provider) throw new Error(`No ${mailbox.provider} client is configured`);
+  const ctx = mailboxContext({ db, tokenKeys: deps.tokenKeys, provider }, mailbox);
   const first = !job.pageToken && job.processed === 0;
   if (first) {
     // The starting point for incremental sync (M3), taken before reading so nothing is missed.
-    const cursor = job.kind === "initial" ? await deps.provider.currentCursor(ctx) : mailbox.historyCursor;
+    const cursor = job.kind === "initial" ? await provider.currentCursor(ctx) : mailbox.historyCursor;
     await db
       .update(schema.mailboxes)
       .set({
@@ -75,7 +79,7 @@ export async function syncPage(deps: SyncDeps, job: SyncJob): Promise<SyncPageRe
       .where(eq(schema.mailboxes.id, mailbox.id));
   }
 
-  const page = await deps.provider.listThreadIds(ctx, {
+  const page = await provider.listThreadIds(ctx, {
     since: new Date(job.since),
     pageToken: job.pageToken,
     pageSize: deps.pageSize ?? 50,
@@ -89,7 +93,7 @@ export async function syncPage(deps: SyncDeps, job: SyncJob): Promise<SyncPageRe
   };
   await mapLimit(page.items, deps.concurrency ?? 4, async (providerThreadId) => {
     try {
-      await saveThread(saveCtx, providerThreadId, await deps.provider.getThread(ctx, providerThreadId));
+      await saveThread(saveCtx, providerThreadId, await provider.getThread(ctx, providerThreadId));
     } catch (error) {
       // Deleted between listing and reading.
       if (error instanceof ProviderError && error.code === "not-found") await saveThread(saveCtx, providerThreadId, []);
