@@ -27,10 +27,14 @@ export function AccountBanner() {
           busy={busyId === a.id}
           onAction={async () => {
             setBusyId(a.id);
-            await reconnect(a.id);
-            await refreshCounts();
+            try {
+              if ((await reconnect(a.id, "/settings")) === "redirecting") return;
+              await refreshCounts();
+              toast.success(`${a.displayName} reconnected`, { description: "New mail will sync again." });
+            } catch (e) {
+              toast.error("Couldn't reconnect", { description: e instanceof Error ? e.message : undefined });
+            }
             setBusyId(null);
-            toast.success(`${a.displayName} reconnected`, { description: "New mail will sync again." });
           }}
         />
       ))}

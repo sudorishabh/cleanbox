@@ -7,7 +7,11 @@ export const mockConfig = {
 };
 
 export class ServiceError extends Error {
-  constructor(message: string) {
+  constructor(
+    message: string,
+    /** The API's HTTP status, when the error came from it. */
+    readonly status?: number,
+  ) {
     super(message);
     this.name = "ServiceError";
   }

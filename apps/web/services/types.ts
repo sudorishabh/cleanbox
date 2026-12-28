@@ -52,8 +52,14 @@ export interface AuthService {
   signOut(): Promise<void>;
 }
 
+/** One page of threads, newest first. `nextCursor` loads the next page; null at the end. */
+export interface ThreadPage {
+  threads: Thread[];
+  nextCursor: string | null;
+}
+
 export interface EmailService {
-  getThreads(filter: ThreadFilter): Promise<Thread[]>;
+  getThreads(filter: ThreadFilter, options?: { cursor?: string }): Promise<ThreadPage>;
   getThread(id: ID): Promise<Thread | null>;
   getCounts(filter?: Pick<ThreadFilter, "accountIds">): Promise<Counts>;
   /** Applies one patch to many threads and returns them updated. */
@@ -66,7 +72,7 @@ export interface EmailService {
   /** Turns natural language into structured filters. */
   parseSearch(text: string): Promise<ThreadFilter>;
   unsubscribe(threadId: ID): Promise<void>;
-  /** Phase 1 never sends real mail; the mock records it on the thread. */
+  /** The mock records it on the thread. Sending through the provider arrives in Milestone 3. */
   send(email: OutgoingEmail): Promise<{ threadId?: ID; scheduledFor?: string }>;
 }
 
@@ -75,12 +81,23 @@ export interface SyncProgress {
   label: string;
 }
 
+/** Where a connect or reconnect returns after the provider's consent screen. */
+export type ConnectReturn = "/onboarding" | "/settings";
+
+/**
+ * The mock connects on the spot. The real API sends the browser to the provider's consent
+ * screen, which comes back to `returnTo` with `?mailbox=<id>` or `?connect_error=<code>`.
+ */
+export type ConnectResult = { kind: "connected"; account: Account } | { kind: "redirect"; url: string };
+
 export interface AccountService {
   list(): Promise<Account[]>;
-  /** Mock OAuth: resolves with the newly connected account. */
-  connect(provider: Provider): Promise<Account>;
+  connect(provider: Provider, returnTo?: ConnectReturn): Promise<ConnectResult>;
+  /** Starts a sync and resolves when it finishes. */
   sync(id: ID, onProgress?: (progress: SyncProgress) => void): Promise<Account>;
-  reconnect(id: ID): Promise<Account>;
+  /** Follows a sync that is already running (the first one, after connecting) until it finishes. */
+  watchSync(id: ID, onProgress?: (progress: SyncProgress) => void): Promise<Account>;
+  reconnect(id: ID, returnTo?: ConnectReturn): Promise<ConnectResult>;
   remove(id: ID): Promise<void>;
   update(id: ID, patch: { color?: AccountColor; displayName?: string }): Promise<Account>;
 }

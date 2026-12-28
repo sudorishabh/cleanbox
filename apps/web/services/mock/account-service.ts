@@ -17,8 +17,8 @@ export const mockAccountService: AccountService = {
     return simulate(() => connectedAccounts(), { latency: 150 });
   },
 
-  connect(provider) {
-    return simulate(
+  async connect(provider) {
+    const account = await simulate(
       () => {
         const db = getDb();
         const account = db.accounts.find((a) => a.provider === provider);
@@ -31,6 +31,7 @@ export const mockAccountService: AccountService = {
       },
       { latency: 900 },
     );
+    return { kind: "connected", account };
   },
 
   async sync(id, onProgress) {
@@ -51,8 +52,12 @@ export const mockAccountService: AccountService = {
     );
   },
 
-  reconnect(id) {
-    return simulate(
+  watchSync(id, onProgress) {
+    return mockAccountService.sync(id, onProgress);
+  },
+
+  async reconnect(id) {
+    const account = await simulate(
       () => {
         const account = findAccount(id);
         account.syncState = "synced";
@@ -63,6 +68,7 @@ export const mockAccountService: AccountService = {
       },
       { latency: 1200 },
     );
+    return { kind: "connected", account };
   },
 
   remove(id) {

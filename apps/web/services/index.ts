@@ -1,25 +1,38 @@
 /**
  * The active service implementations; the UI only imports from this file.
  * NEXT_PUBLIC_USE_MOCK picks the mock or the real API. Services move to the API one
- * milestone at a time: sign-in is real from Milestone 1, mail from Milestone 2.
+ * milestone at a time: sign-in from Milestone 1, accounts and mail from Milestone 2.
+ * Features whose milestone hasn't come stay empty with real mail (api/later-services).
  */
 import { USE_MOCK } from "@/lib/env";
+import { apiAccountService } from "./api/account-service";
 import { apiAuthService } from "./api/auth-service";
+import { apiEmailService } from "./api/email-service";
+import { laterAiService, laterCalendarService, laterFollowUpService, laterStatsService } from "./api/later-services";
+import { mockAccountService } from "./mock/account-service";
+import { mockAiService } from "./mock/ai-service";
 import { mockAuthService } from "./mock/auth-service";
+import { mockCalendarService } from "./mock/calendar-service";
+import { mockEmailService } from "./mock/email-service";
+import { mockFollowUpService } from "./mock/follow-up-service";
+import { mockStatsService } from "./mock/stats-service";
 
 export const authService = USE_MOCK ? mockAuthService : apiAuthService;
+export const accountService = USE_MOCK ? mockAccountService : apiAccountService;
+export const emailService = USE_MOCK ? mockEmailService : apiEmailService;
+export const aiService = USE_MOCK ? mockAiService : laterAiService;
+export const calendarService = USE_MOCK ? mockCalendarService : laterCalendarService;
+export const followUpService = USE_MOCK ? mockFollowUpService : laterFollowUpService;
+export const statsService = USE_MOCK ? mockStatsService : laterStatsService;
 
-/**
- * True while the mail below is sample data, in either mode. The workspace shows a
- * "Demo data" banner until Milestone 2 moves the email services to the API.
- */
-export const SAMPLE_MAIL: boolean = true;
-export { mockAccountService as accountService, mockDevTools as devTools } from "./mock/account-service";
-export { mockAiService as aiService } from "./mock/ai-service";
-export { mockCalendarService as calendarService } from "./mock/calendar-service";
-export { mockEmailService as emailService } from "./mock/email-service";
-export { mockFollowUpService as followUpService } from "./mock/follow-up-service";
+/** True when the mail is sample data: the workspace shows the "Demo data" banner. */
+export const SAMPLE_MAIL: boolean = USE_MOCK;
+/** AI features (briefing, summaries, smart replies) are live; with real mail they arrive in Milestones 4 and 5. */
+export const AI_LIVE: boolean = USE_MOCK;
+
+// Settings stay in the browser until they move to the server.
 export { mockSettingsService as settingsService, DEFAULT_SETTINGS } from "./mock/settings-service";
-export { mockStatsService as statsService } from "./mock/stats-service";
+/** Demo-only helpers (simulate a sign-out, reset sample data). Hidden with real mail. */
+export { mockDevTools as devTools } from "./mock/account-service";
 export { ServiceError, mockConfig } from "./mock/simulate";
 export type * from "./types";

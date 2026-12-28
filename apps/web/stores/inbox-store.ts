@@ -10,6 +10,9 @@ type LoadStatus = "idle" | "loading" | "ready" | "error";
 interface InboxState {
   filter: ThreadFilter;
   threads: Thread[];
+  /** Loads the next page of the current list; null when it's all here. */
+  nextCursor: string | null;
+  loadingMore: boolean;
   status: LoadStatus;
   error: string | null;
   counts: Counts | null;
@@ -22,6 +25,7 @@ interface InboxState {
   selectedIds: ID[];
 
   loadThreads(filter: ThreadFilter, options?: { silent?: boolean }): Promise<void>;
+  loadMore(): Promise<void>;
   refreshCounts(): Promise<void>;
   openThread(id: ID | null): Promise<void>;
   /**
@@ -51,6 +55,8 @@ function patchThread(thread: Thread, patch: ThreadPatch): Thread {
 export const useInboxStore = create<InboxState>((set, get) => ({
   filter: {},
   threads: [],
+  nextCursor: null,
+  loadingMore: false,
   status: "idle",
   error: null,
   counts: null,
@@ -63,11 +69,12 @@ export const useInboxStore = create<InboxState>((set, get) => ({
     const id = ++requestId;
     set({ filter, ...(options?.silent ? {} : { status: "loading", error: null }) });
     try {
-      const threads = await emailService.getThreads(filter);
+      const { threads, nextCursor } = await emailService.getThreads(filter);
       if (id !== requestId) return;
       const visible = new Set(threads.map((t) => t.id));
       set((s) => ({
         threads,
+        nextCursor,
         status: "ready",
         selectedIds: s.selectedIds.filter((x) => visible.has(x)),
         focusedId: s.focusedId && visible.has(s.focusedId) ? s.focusedId : null,
@@ -75,6 +82,24 @@ export const useInboxStore = create<InboxState>((set, get) => ({
     } catch (e) {
       if (id !== requestId) return;
       set({ status: "error", error: e instanceof Error ? e.message : "Something went wrong." });
+    }
+  },
+
+  async loadMore() {
+    const { nextCursor, filter, loadingMore } = get();
+    if (!nextCursor || loadingMore) return;
+    const id = requestId;
+    set({ loadingMore: true });
+    try {
+      const page = await emailService.getThreads(filter, { cursor: nextCursor });
+      // A new list was loaded meanwhile: this page belongs to the old one.
+      if (id !== requestId) return;
+      set((s) => {
+        const known = new Set(s.threads.map((t) => t.id));
+        return { threads: [...s.threads, ...page.threads.filter((t) => !known.has(t.id))], nextCursor: page.nextCursor };
+      });
+    } finally {
+      set({ loadingMore: false });
     }
   },
 
@@ -92,7 +117,7 @@ export const useInboxStore = create<InboxState>((set, get) => ({
     const thread = await emailService.getThread(id);
     if (get().focusedId !== id && get().activeThread?.id !== id) return;
     set({ activeThread: thread, activeStatus: thread ? "ready" : "error" });
-    if (thread?.unread) void get().applyAction([id], { unread: false }, { keepInList: true });
+    if (thread?.unread) void get().applyAction([id], { unread: false }, { keepInList: true }).catch(() => {});
   },
 
   async applyAction(ids, patch, options) {
@@ -111,7 +136,15 @@ export const useInboxStore = create<InboxState>((set, get) => ({
       selectedIds: s.selectedIds.filter((x) => !idSet.has(x)),
     }));
 
-    await emailService.updateThreads(ids, patch);
+    try {
+      await emailService.updateThreads(ids, patch);
+    } catch (error) {
+      // Put back what the server has, so the list doesn't show a change that wasn't saved.
+      const restoredActive = activeThread && snapshots.find((t) => t.id === activeThread.id);
+      if (restoredActive) set({ activeThread: restoredActive });
+      void get().loadThreads(get().filter, { silent: true });
+      throw error;
+    }
     void get().refreshCounts();
     return snapshots;
   },

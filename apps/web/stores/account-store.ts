@@ -2,7 +2,7 @@
 
 import { create } from "zustand";
 import type { Account, ID } from "@/lib/types";
-import { accountService } from "@/services";
+import { accountService, type ConnectReturn } from "@/services";
 
 interface AccountState {
   accounts: Account[];
@@ -10,10 +10,14 @@ interface AccountState {
   load(): Promise<Account[]>;
   upsert(account: Account): void;
   removeLocal(id: ID): void;
-  reconnect(id: ID): Promise<void>;
+  /**
+   * Restores a broken account. Resolves "redirecting" when the browser is off to the
+   * provider's consent screen, which returns to `returnTo`.
+   */
+  reconnect(id: ID, returnTo?: ConnectReturn): Promise<"reconnected" | "redirecting">;
 }
 
-export const useAccountStore = create<AccountState>((set) => ({
+export const useAccountStore = create<AccountState>((set, get) => ({
   accounts: [],
   status: "idle",
 
@@ -36,12 +40,29 @@ export const useAccountStore = create<AccountState>((set) => ({
     set((s) => ({ accounts: s.accounts.filter((a) => a.id !== id) }));
   },
 
-  async reconnect(id) {
+  async reconnect(id, returnTo) {
+    const before = get().accounts.find((a) => a.id === id);
     set((s) => ({
       accounts: s.accounts.map((a) => (a.id === id ? { ...a, syncState: "syncing" } : a)),
     }));
-    const account = await accountService.reconnect(id);
-    set((s) => ({ accounts: s.accounts.map((a) => (a.id === id ? account : a)) }));
+    const replace = (account: Account) => set((s) => ({ accounts: s.accounts.map((a) => (a.id === id ? account : a)) }));
+    try {
+      // A sync that failed only needs another try; lost access needs the consent screen again.
+      if (before?.syncState === "error") {
+        replace(await accountService.sync(id));
+        return "reconnected";
+      }
+      const result = await accountService.reconnect(id, returnTo);
+      if (result.kind === "redirect") {
+        window.location.assign(result.url);
+        return "redirecting";
+      }
+      replace(result.account);
+      return "reconnected";
+    } catch (error) {
+      if (before) replace(before);
+      throw error;
+    }
   },
 }));
 

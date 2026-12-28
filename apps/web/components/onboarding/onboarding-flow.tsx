@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Wordmark } from "@/components/shell/logo";
 import { ThemeToggle } from "@/components/shell/theme-toggle";
 import { APP_NAME } from "@/lib/config";
+import { connectErrorMessage } from "@/lib/connect-errors";
 import type { Account, AccountColor, Counts, Provider } from "@/lib/types";
 import { accountService, emailService } from "@/services";
 import { useAccountStore } from "@/stores/account-store";
@@ -49,43 +50,86 @@ function Progress({ step }: { step: Step["name"] }) {
 }
 
 /**
- * Mock OAuth onboarding: welcome, choose a provider, approve permissions,
- * watch the first sync, then name and color the account. Repeatable for a
- * second account; `?add=1` skips the welcome for people already set up.
+ * Onboarding: welcome, choose a provider, approve permissions, watch the first sync,
+ * then name and color the account. Repeatable for a second account; `?add=1` skips the
+ * welcome for people already set up. With real mail, approving opens the provider's
+ * consent screen, which returns here with `?mailbox=<id>` (or `?connect_error=<code>`).
  */
 export function OnboardingFlow() {
   const router = useRouter();
-  const adding = useSearchParams().get("add") === "1";
+  const params = useSearchParams();
+  const adding = params.get("add") === "1";
+  const returnedMailbox = params.get("mailbox");
+  const connectError = params.get("connect_error");
   const accounts = useAccountStore((s) => s.accounts);
   const loadAccounts = useAccountStore((s) => s.load);
   const upsert = useAccountStore((s) => s.upsert);
-  const [step, setStep] = useState<Step>(adding ? { name: "provider" } : { name: "welcome" });
+  const [step, setStep] = useState<Step>(
+    returnedMailbox
+      ? { name: "sync", provider: "gmail", percent: 0, label: "Starting" }
+      : adding || connectError
+        ? { name: "provider" }
+        : { name: "welcome" },
+  );
 
   useEffect(() => {
     void loadAccounts();
   }, [loadAccounts]);
 
+  useEffect(() => {
+    if (connectError) toast.error("Account not connected", { description: connectErrorMessage(connectError) });
+  }, [connectError]);
+
+  /** Shows the first sync until it finishes, then the counts it found. */
+  async function follow(account: Account, run: (onProgress: (p: { percent: number; label: string }) => void) => Promise<Account>) {
+    const provider = account.provider;
+    setStep({ name: "sync", provider, percent: 0, label: "" });
+    const synced = await run(({ percent, label }) => setStep({ name: "sync", provider, percent, label }));
+    upsert(synced);
+    if (synced.syncState !== "synced" && synced.syncState !== "syncing") {
+      toast.error(`${synced.displayName} didn't finish syncing`, { description: synced.errorMessage });
+    }
+    const counts = await emailService.getCounts({ accountIds: [synced.id] }).catch(() => null);
+    setStep({ name: "done", accountId: synced.id, counts });
+  }
+
+  // Back from the consent screen: follow the sync the API started.
+  useEffect(() => {
+    if (!returnedMailbox) return;
+    let cancelled = false;
+    void (async () => {
+      const account = (await loadAccounts()).find((a) => a.id === returnedMailbox);
+      if (cancelled) return;
+      if (!account) {
+        setStep({ name: "provider" });
+        return;
+      }
+      await follow(account, (onProgress) => accountService.watchSync(account.id, (p) => !cancelled && onProgress(p)));
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // follow() only uses stable store setters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [returnedMailbox, loadAccounts]);
+
   async function allow(provider: Provider) {
     setStep({ name: "permissions", provider, busy: true });
-    let account: Account;
     try {
-      account = await accountService.connect(provider);
+      const result = await accountService.connect(provider, "/onboarding");
+      if (result.kind === "redirect") {
+        window.location.assign(result.url);
+        return;
+      }
+      upsert(result.account);
+      await follow(result.account, (onProgress) => accountService.sync(result.account.id, onProgress));
     } catch (e) {
       setStep({
         name: "permissions",
         provider,
         error: e instanceof Error ? e.message : `Couldn't connect to ${PROVIDER_NAME[provider]}. Try again.`,
       });
-      return;
     }
-    upsert(account);
-    setStep({ name: "sync", provider, percent: 0, label: "" });
-    const synced = await accountService.sync(account.id, ({ percent, label }) =>
-      setStep({ name: "sync", provider, percent, label }),
-    );
-    upsert(synced);
-    const counts = await emailService.getCounts({ accountIds: [synced.id] }).catch(() => null);
-    setStep({ name: "done", accountId: synced.id, counts });
   }
 
   async function save(id: string, patch: { displayName?: string; color?: AccountColor }) {

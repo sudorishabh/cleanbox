@@ -37,6 +37,6 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
   if (res.status === 204) return undefined as T;
 
   const body = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
-  if (!res.ok) throw new ServiceError(body?.error?.message ?? "Something went wrong. Try again.");
+  if (!res.ok) throw new ServiceError(body?.error?.message ?? "Something went wrong. Try again.", res.status);
   return body as T;
 }
