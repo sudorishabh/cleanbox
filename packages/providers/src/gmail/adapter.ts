@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { providerFetch } from "../http";
-import { ProviderError, type MailProvider, type ProviderContext, type TokenSet } from "../types";
+import { buildRawMessage } from "../mime";
+import { ProviderError, type MailAction, type MailProvider, type ProviderContext, type SentMessage, type TokenSet } from "../types";
 import { extractBody, toMessageMeta, type GmailMessage } from "./parse";
 
 const AUTHORIZE_URL = "https://accounts.google.com/o/oauth2/v2/auth";
@@ -25,6 +26,57 @@ const REQUIRED_SCOPES = ["https://www.googleapis.com/auth/gmail.modify"] as cons
 const PART = "mimeType,filename,headers,body/size,body/attachmentId";
 const nest = (depth: number): string => (depth === 0 ? PART : `${PART},parts(${nest(depth - 1)})`);
 export const THREAD_FIELDS = `messages(id,threadId,labelIds,snippet,internalDate,payload(${nest(4)}))`;
+
+/** History pages read per poll; a mailbox further behind than this resyncs instead. */
+const MAX_HISTORY_PAGES = 20;
+
+interface HistoryMessage {
+  id: string;
+  threadId: string;
+  labelIds?: string[];
+}
+interface HistoryRecord {
+  messages?: HistoryMessage[];
+  messagesAdded?: { message: HistoryMessage }[];
+  messagesDeleted?: { message: HistoryMessage }[];
+  labelsAdded?: { message: HistoryMessage }[];
+  labelsRemoved?: { message: HistoryMessage }[];
+}
+
+/** Label changes for a set of actions on one thread (design §4, action mapping). */
+export function labelChanges(actions: MailAction[]) {
+  const add = new Set<string>();
+  const remove = new Set<string>();
+  const set = (label: string, on: boolean) => {
+    (on ? add : remove).add(label);
+    (on ? remove : add).delete(label);
+  };
+  for (const a of actions) {
+    switch (a.kind) {
+      case "archive":
+        set("INBOX", false);
+        break;
+      case "unarchive":
+        set("INBOX", true);
+        break;
+      case "spam":
+        set("SPAM", true);
+        set("INBOX", false);
+        break;
+      case "not-spam":
+        set("SPAM", false);
+        set("INBOX", true);
+        break;
+      case "read":
+        set("UNREAD", !a.value);
+        break;
+      case "star":
+        set("STARRED", a.value);
+        break;
+    }
+  }
+  return { addLabelIds: [...add], removeLabelIds: [...remove] };
+}
 
 interface TokenResponse {
   access_token: string;
@@ -94,15 +146,30 @@ export function createGmailProvider(options: GmailProviderOptions): MailProvider
     };
   };
 
-  async function api<T>(ctx: ProviderContext, label: string, path: string, query: Record<string, string> = {}): Promise<T> {
+  async function api<T>(
+    ctx: ProviderContext,
+    label: string,
+    path: string,
+    query: Record<string, string> = {},
+    body?: unknown,
+  ): Promise<T> {
     const url = new URL(`${API}${path}`);
     for (const [k, v] of Object.entries(query)) url.searchParams.set(k, v);
     const res = await providerFetch(doFetch, `gmail ${label}`, url.toString(), {
-      headers: { authorization: `Bearer ${await ctx.getAccessToken()}`, accept: "application/json" },
+      method: body === undefined ? "GET" : "POST",
+      headers: {
+        authorization: `Bearer ${await ctx.getAccessToken()}`,
+        accept: "application/json",
+        ...(body === undefined ? {} : { "content-type": "application/json" }),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
       signal: ctx.signal,
     });
-    return (await res.json()) as T;
+    const text = await res.text();
+    return (text ? JSON.parse(text) : {}) as T;
   }
+
+  const sent = (m: { id: string; threadId: string }): SentMessage => ({ providerMessageId: m.id, providerThreadId: m.threadId });
 
   return {
     provider: "gmail",
@@ -204,6 +271,74 @@ export function createGmailProvider(options: GmailProviderOptions): MailProvider
         maxResults: String(limit),
       });
       return (res.threads ?? []).map((t) => t.id);
+    },
+
+    async getChanges(ctx, cursor) {
+      const threads = new Set<string>();
+      let pageToken: string | undefined;
+      let nextCursor = cursor;
+      try {
+        for (let page = 0; page < MAX_HISTORY_PAGES; page++) {
+          const res = await api<{ history?: HistoryRecord[]; historyId?: string; nextPageToken?: string }>(ctx, "history.list", "/history", {
+            startHistoryId: cursor,
+            maxResults: "500",
+            ...(pageToken ? { pageToken } : {}),
+          });
+          for (const record of res.history ?? []) {
+            const touched = [
+              ...(record.messages ?? []),
+              ...[record.messagesAdded, record.messagesDeleted, record.labelsAdded, record.labelsRemoved].flatMap(
+                (list) => list?.map((x) => x.message) ?? [],
+              ),
+            ];
+            // Chat messages live in Gmail too; the first sync skips them, and so does this.
+            for (const m of touched) if (!m.labelIds?.includes("CHAT")) threads.add(m.threadId);
+          }
+          if (res.historyId) nextCursor = res.historyId;
+          pageToken = res.nextPageToken;
+          if (!pageToken) return { kind: "changes", providerThreadIds: [...threads], nextCursor };
+        }
+      } catch (error) {
+        if (error instanceof ProviderError && error.code === "not-found") return { kind: "resync-required" };
+        throw error;
+      }
+      // Too far behind to catch up change by change.
+      return { kind: "resync-required" };
+    },
+
+    async watch(ctx, topicName) {
+      const res = await api<{ historyId: string; expiration: string }>(ctx, "watch", "/watch", {}, { topicName, labelFilterBehavior: "INCLUDE", labelIds: ["INBOX", "SPAM", "UNREAD", "STARRED", "SENT"] });
+      return { cursor: res.historyId, expiresAt: new Date(Number(res.expiration)) };
+    },
+
+    async stopWatch(ctx) {
+      await api(ctx, "stop", "/stop", {}, {});
+    },
+
+    async applyActions(ctx, providerThreadId, actions) {
+      const changes = labelChanges(actions);
+      if (changes.addLabelIds.length + changes.removeLabelIds.length === 0) return;
+      await api(ctx, "threads.modify", `/threads/${encodeURIComponent(providerThreadId)}/modify`, {}, changes);
+    },
+
+    async send(ctx, mail) {
+      const res = await api<{ id: string; threadId: string }>(ctx, "messages.send", "/messages/send", {}, {
+        raw: buildRawMessage(mail),
+        ...(mail.reply ? { threadId: mail.reply.providerThreadId } : {}),
+      });
+      return sent(res);
+    },
+
+    async createDraft(ctx, mail) {
+      const res = await api<{ id: string }>(ctx, "drafts.create", "/drafts", {}, {
+        message: { raw: buildRawMessage(mail), ...(mail.reply ? { threadId: mail.reply.providerThreadId } : {}) },
+      });
+      return { providerDraftId: res.id };
+    },
+
+    async sendDraft(ctx, providerDraftId) {
+      const res = await api<{ id: string; threadId: string }>(ctx, "drafts.send", "/drafts/send", {}, { id: providerDraftId });
+      return sent(res);
     },
   };
 }
