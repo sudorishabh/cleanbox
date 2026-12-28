@@ -52,6 +52,11 @@ export const classifications = pgTable(
       onDelete: "set null",
     }),
     userLockedType: boolean("user_locked_type").notNull().default(false),
+    /** The user changed the priority: rules and the classifier won't override it. */
+    userLockedPriority: boolean("user_locked_priority").notNull().default(false),
+    /** A status the user set by hand. It holds until a message newer than status_override_at arrives. */
+    statusOverride: text("status_override"),
+    statusOverrideAt: tstz("status_override_at"),
     updatedAt: tstz("updated_at").notNull().defaultNow(),
   },
   (t) => [

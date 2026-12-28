@@ -17,6 +17,10 @@ export function ThreadList() {
   const selectedIds = useInboxStore((s) => s.selectedIds);
   const toggleSelected = useInboxStore((s) => s.toggleSelected);
   const loadThreads = useInboxStore((s) => s.loadThreads);
+  const nextCursor = useInboxStore((s) => s.nextCursor);
+  const loadingMore = useInboxStore((s) => s.loadingMore);
+  const loadMore = useInboxStore((s) => s.loadMore);
+  const moreRef = useRef<HTMLLIElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
 
   // Keep the keyboard cursor in view.
@@ -26,6 +30,17 @@ export function ThreadList() {
       ?.querySelector(`[data-thread-id="${focusedId}"]`)
       ?.scrollIntoView({ block: "nearest" });
   }, [focusedId]);
+
+  // Load the next page as the end of the list scrolls into view.
+  useEffect(() => {
+    const el = moreRef.current;
+    if (!el || !nextCursor) return;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) void loadMore();
+    }, { rootMargin: "400px" });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [nextCursor, loadMore, status]);
 
   if (status === "loading" || status === "idle") return <ListSkeleton label="Loading emails" />;
 
@@ -57,6 +72,13 @@ export function ThreadList() {
           onToggleSelect={toggleSelected}
         />
       ))}
+      {nextCursor && (
+        <li ref={moreRef} className="flex justify-center p-3">
+          <Button variant="ghost" size="sm" onClick={() => void loadMore()} disabled={loadingMore}>
+            {loadingMore ? "Loading more…" : "Load more"}
+          </Button>
+        </li>
+      )}
     </ul>
   );
 }

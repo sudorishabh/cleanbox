@@ -12,12 +12,12 @@ import { WeeklyActivity } from "./weekly-activity";
 
 export function DashboardView() {
   const data = useAsync(async () => {
-    const [threads, followUps, meetings] = await Promise.all([
+    const [page, followUps, meetings] = await Promise.all([
       emailService.getThreads({ statuses: ["needs_reply", "follow_up_due", "waiting"] }),
       followUpService.list(),
       calendarService.getMeetings(),
     ]);
-    return { threads, followUps, meetings };
+    return { threads: page.threads, followUps, meetings };
   });
   const loading = data.status === "loading";
   const threads = data.data?.threads ?? [];

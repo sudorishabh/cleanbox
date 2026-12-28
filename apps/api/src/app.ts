@@ -14,6 +14,10 @@ import { healthRoutes } from "./routes/health";
 import { meRoutes } from "./routes/me";
 import { authRoutes } from "./routes/auth";
 import { createOidcProviders, type OidcDeps } from "./auth/oidc";
+import { createSyncQueue, type SyncQueue } from "@clearbox/mail";
+import { createMailProviders, type MailProviders } from "./mail/providers";
+import { mailboxRoutes } from "./routes/mailboxes";
+import { threadRoutes } from "./routes/threads";
 
 export interface AppDeps {
   config: Config;
@@ -21,6 +25,9 @@ export interface AppDeps {
   redis: Redis;
   /** Test hook: local signing keys and a fake fetch for the sign-in providers. */
   oidc?: OidcDeps;
+  /** Test hooks: fake mailbox providers, and a queue that records jobs instead of using BullMQ. */
+  mailProviders?: MailProviders;
+  syncQueue?: SyncQueue;
 }
 
 declare module "fastify" {
@@ -72,11 +79,19 @@ export async function buildApp(deps: AppDeps, options: { logger?: boolean } = {}
 
   await app.register(session);
 
+  const syncQueue = deps.syncQueue ?? createSyncQueue(deps.redis);
+  app.addHook("onClose", async () => {
+    await syncQueue.close();
+  });
+
   await app.register(healthRoutes);
   await app.register(
     async (v1) => {
       await v1.register(meRoutes);
       await v1.register(authRoutes, { providers: createOidcProviders(config, deps.oidc) });
+      const mailProviders = deps.mailProviders ?? createMailProviders(config);
+      await v1.register(mailboxRoutes, { providers: mailProviders, syncQueue });
+      await v1.register(threadRoutes, { providers: mailProviders });
     },
     { prefix: "/v1" },
   );

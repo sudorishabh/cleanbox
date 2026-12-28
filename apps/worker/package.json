@@ -13,6 +13,8 @@
   },
   "dependencies": {
     "@clearbox/db": "workspace:*",
+    "@clearbox/mail": "workspace:*",
+    "@clearbox/providers": "workspace:*",
     "@clearbox/shared": "workspace:*",
     "bullmq": "^6.9.3",
     "drizzle-orm": "^0.45.4",

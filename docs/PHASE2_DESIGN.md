@@ -1056,7 +1056,7 @@ Confirmed on 2026-12-28.
 | 4 | Corrections | **Sender domain, old category, new category and `message_id`.** Subject and preview are read from `messages` when the prompt is built, with domain-only examples when the message is gone. Used only for the same user. | §2 (with one change for your OK), §5 |
 | 5 | Send later | **A provider draft:** only the draft id, send time and mailbox are stored. A deleted draft cancels the send and notifies the user. A failed send retries with backoff, then alerts the user. | §2, §3, §4 |
 | 6 | App sign-in | **Google and Microsoft only.** No magic link and no email-sending service. | §2, §3, §8, §15 |
-| 7 | Hosting | **Decided at Milestone 2.** M1 runs locally in Docker. A tunnel (ngrok or Cloudflare Tunnel) handles local webhooks from M2 on. | §8, §14 |
+| 7 | Hosting | **Deferred: local only, at no cost** (decided at M2). Everything runs on your machine in Docker. A free tunnel (ngrok's free static domain, or a Cloudflare quick tunnel) handles webhooks from M3. Hosting is chosen when other people need access. A Cloudflare Workers rewrite was considered and set aside: the free plan's 10 ms CPU limit is too small for sync, and Fastify and BullMQ don't run there. | §8, §14 |
 | 8 | CI | **GitHub Actions**, inside the free allowance for private repositories | §13 |
 
 ### Open points from these decisions
@@ -1233,12 +1233,32 @@ docker-compose.yml   ← postgres, redis
 
 ---
 
+### Milestone 2 notes
+
+Decisions made while building M2, within the plan above:
+- **Gmail is listed by thread, not by message.** `threads.list` plus `threads.get` fetches a whole conversation in one call, which is what the app shows. The adapter interface has `listThreadIds` in place of `listMessages`; Outlook groups messages by `conversationId` behind the same method in M6.
+- **Only metadata is fetched during sync.** `threads.get` uses Gmail's `fields` parameter to leave out body data, so bodies are only ever fetched when a thread is opened.
+- **Scopes requested at connect:** `openid`, `email`, `profile`, `gmail.modify` and `calendar.events.owned`, the frozen list in §9, so nobody has to consent again in M3 or M7. If Google's consent screen comes back without `gmail.modify`, the connection is refused with a clear message.
+- **Sync progress is polled** from `GET /mailboxes` every 1.5 seconds during onboarding. The SSE stream (`/events`) arrives in M3 with push notifications, which is when live updates matter.
+- **Edits stay in Clearbox until M3.** `PATCH /threads` and `POST /threads/restore` update the database (read, star, status, snooze, priority, type) but don't queue provider actions yet, so Gmail doesn't see them. "Sync now" re-reads recent threads from Gmail, so Gmail's read and star state wins there. M3 adds the provider-actions queue behind the same endpoints.
+- **Sorting without AI:** user rules aren't stored on the server yet (Settings is still local), so M2 sorts by signals only: spam label, List-Unsubscribe and List-Id, Gmail's category labels, calendar parts and receipt patterns. `responseExpectation` uses the heuristic in §5 step 4, plus: a direct message from a person (not a list or no-reply sender) expects a reply from me, and my own last message expects one from others.
+- **Features that are still sample data** (the briefing, meetings, follow-ups, weekly stats, AI summaries and smart replies) show empty states in real mode instead of mock content about threads that don't exist.
+- **One sync page per job.** A page of 50 threads is one BullMQ job and the next page is a new job, so each page retries on its own. A Redis lock per mailbox, held by the chain's first job, keeps two syncs of one mailbox from overlapping; a sync that finds the mailbox busy is dropped. Retries honor Retry-After and stop at once on revoked access, which marks the mailbox disconnected.
+- **Undo restores a snapshot.** `PATCH /threads` saves each thread's previous state (status, type, priority, locks, read, star, snooze) in Redis for 10 minutes, and `POST /threads/restore` puts exactly that back. Re-applying the client's copy would wrongly lock the type and priority as the user's choice.
+- **Labels and VIPs aren't on the server yet** (they live in local Settings). A list filtered by them is empty, and label edits are accepted but not stored.
+- **Search uses Gmail's own search** (`q`), then shows the synced threads it found, up to 100 per mailbox. Older mail outside the synced window isn't shown.
+- **Spam shows when asked for.** Spam is always `done` (it's out of the inbox), so a filter for the spam type now includes done threads, on the server and in `matchesFilter`.
+- **The inbox list pages**, 50 threads at a time, and loads more as the end of the list scrolls into view.
+- **Status is computed when a thread is saved.** Snoozes waking up and follow-ups falling due need the timers in Milestone 7; until then they change at the next sync or edit.
+
+---
+
 ## 14. Milestones (as briefed; one branch each, merged when CI passes)
 
 | # | Scope | Done when |
 | --- | --- | --- |
 | 1 | Monorepo move, API skeleton, the full schema and migrations, app sign-in (Google and Microsoft), sessions and CSRF, field encryption helpers, Docker Compose, CI, the Playwright mock suite | `docker compose up` plus `pnpm dev` lets you sign in locally, and CI is green |
-| 2 | Hosting decision, tunnel setup, Gmail connect, paged initial sync with real progress, read-only inbox, bodies on demand | Your own Gmail appears in the inbox, sorted by rules and signals only |
+| 2 | Hosting decision (deferred: local only), Gmail connect, paged initial sync with real progress, the inbox on real data, bodies on demand. Tunnel setup moves to M3, the first milestone that receives webhooks. | Your own Gmail appears in the inbox, sorted by rules and signals only |
 | 3 | Pub/Sub plus history sync, watch renewal, resync fallback, two-way actions, send and reply, Send later through drafts, the Reconnect flow | Archiving in Gmail marks the thread done in the app, and the reverse. A Send later message is delivered at its time, and a deleted draft produces a notification. |
 | 4 | Classification pipeline with OpenAI, `detectStatus` with every fixture, priority, action items, meeting extraction, Unsure, rate-limited backfill, the classification eval | Statuses are correct on the fixture suite. The eval report covers accuracy per category, latency and cost per email. |
 | 5 | Summaries, smart replies, drafts, rewrite, NL search, briefing, usage limits, the summary eval (luna vs sol) | Every sparkle feature in the UI is backed by the real API. The summary eval report is ready for your decision. |

@@ -1,13 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AlertCircle, Check, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { AccountDot } from "@/components/common/account-dot";
 import { RelativeTime } from "@/components/common/time";
-import { accountService } from "@/services";
+import { accountService, SAMPLE_MAIL } from "@/services";
 import { useAccountStore } from "@/stores/account-store";
 import { useInboxStore } from "@/stores/inbox-store";
 import { cn } from "@/lib/utils";
@@ -18,7 +18,24 @@ export function SyncIndicator() {
   const upsert = useAccountStore((s) => s.upsert);
   const reconnect = useAccountStore((s) => s.reconnect);
   const refreshCounts = useInboxStore((s) => s.refreshCounts);
+  const load = useAccountStore((s) => s.load);
   const [syncing, setSyncing] = useState(false);
+
+  // A sync running in the background (the first one, or Sync now elsewhere): follow it, fill the
+  // inbox as mail arrives, and refresh once it's done.
+  const syncingIds = accounts.filter((a) => a.syncState === "syncing").map((a) => a.id).join(",");
+  useEffect(() => {
+    if (SAMPLE_MAIL || !syncingIds) return;
+    const timer = setInterval(async () => {
+      const next = await load().catch(() => null);
+      if (!next) return;
+      const inbox = useInboxStore.getState();
+      // Only the first page is refreshed, so a list someone scrolled through doesn't jump.
+      if (inbox.threads.length <= 50) void inbox.loadThreads(inbox.filter, { silent: true });
+      void inbox.refreshCounts();
+    }, 3000);
+    return () => clearInterval(timer);
+  }, [syncingIds, load]);
 
   const broken = accounts.filter((a) => a.syncState === "disconnected" || a.syncState === "error");
   const busy = syncing || accounts.some((a) => a.syncState === "syncing");
@@ -75,7 +92,7 @@ export function SyncIndicator() {
                 </p>
               </div>
               {(a.syncState === "disconnected" || a.syncState === "error") && (
-                <Button size="xs" variant="outline" onClick={() => reconnect(a.id)}>
+                <Button size="xs" variant="outline" onClick={() => void reconnect(a.id, "/settings").catch(() => {})}>
                   Reconnect
                 </Button>
               )}

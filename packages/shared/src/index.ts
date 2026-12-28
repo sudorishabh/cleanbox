@@ -1,2 +1,4 @@
-// Browser-safe shared code. Domain types and zod schemas move here as the API needs them.
+// Browser-safe shared code: domain types, status detection and queue names.
+export * from "./domain";
 export * from "./queues";
+export * from "./status/detect-status";

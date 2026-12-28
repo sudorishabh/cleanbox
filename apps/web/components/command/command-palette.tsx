@@ -62,7 +62,7 @@ export function CommandPalette() {
   // Load recent threads once the palette opens, for "jump to email".
   useEffect(() => {
     if (!open) return;
-    void emailService.getThreads({}).then(setThreads);
+    void emailService.getThreads({}).then((page) => setThreads(page.threads));
   }, [open]);
 
   const close = () => {

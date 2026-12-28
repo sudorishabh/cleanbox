@@ -10,9 +10,10 @@ const PRIORITY_SCORE = { high: 85, medium: 50, low: 15 } as const;
 
 export const mockEmailService: EmailService = {
   getThreads(filter) {
-    return simulate(() => sortThreads(visibleThreads().filter((t) => matchesFilter(t, filter))), {
-      canFail: true,
-    });
+    return simulate(
+      () => ({ threads: sortThreads(visibleThreads().filter((t) => matchesFilter(t, filter))), nextCursor: null }),
+      { canFail: true },
+    );
   },
 
   getThread(id) {

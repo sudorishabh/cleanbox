@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FlaskConical, MoreHorizontal, Plus, RefreshCw, Trash2, Unplug } from "lucide-react";
@@ -27,9 +27,10 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { ACCOUNT_COLOR_CLASSES } from "@/lib/categories";
+import { connectErrorMessage } from "@/lib/connect-errors";
 import type { Account, AccountColor } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { accountService, devTools } from "@/services";
+import { accountService, devTools, SAMPLE_MAIL } from "@/services";
 import { useAccountStore } from "@/stores/account-store";
 import { useInboxStore } from "@/stores/inbox-store";
 import { SettingsSection, panel } from "./settings-section";
@@ -98,6 +99,32 @@ function SyncStatus({ account, progress }: { account: Account; progress?: string
   );
 }
 
+/** Reads the result a reconnect put in the URL (`?mailbox=` or `?connect_error=`), once, then removes it. */
+function useReconnectResult() {
+  const load = useAccountStore((s) => s.load);
+  const upsert = useAccountStore((s) => s.upsert);
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const mailbox = url.searchParams.get("mailbox");
+    const error = url.searchParams.get("connect_error");
+    if (!mailbox && !error) return;
+    url.searchParams.delete("mailbox");
+    url.searchParams.delete("connect_error");
+    url.hash = "accounts";
+    window.history.replaceState(null, "", url);
+    if (error) {
+      toast.error("Account not reconnected", { description: connectErrorMessage(error) });
+      return;
+    }
+    void load().then(async (accounts) => {
+      const account = accounts.find((a) => a.id === mailbox);
+      if (!account) return;
+      toast.success(`${account.displayName} reconnected`, { description: "New mail will sync again." });
+      upsert(await accountService.watchSync(account.id));
+    });
+  }, [load, upsert]);
+}
+
 function AccountRow({ account, onRemove }: { account: Account; onRemove(a: Account): void }) {
   const upsert = useAccountStore((s) => s.upsert);
   const reconnect = useAccountStore((s) => s.reconnect);
@@ -134,7 +161,15 @@ function AccountRow({ account, onRemove }: { account: Account; onRemove(a: Accou
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {disconnected ? (
-            <Button size="sm" onClick={() => void reconnect(account.id).then(() => toast.success(`${account.displayName} reconnected`))}>
+            <Button
+              size="sm"
+              onClick={() =>
+                void reconnect(account.id, "/settings").then(
+                  (r) => r === "reconnected" && toast.success(`${account.displayName} reconnected`),
+                  (e: Error) => toast.error("Couldn't reconnect", { description: e.message }),
+                )
+              }
+            >
               <RefreshCw /> Reconnect
             </Button>
           ) : (
@@ -152,13 +187,17 @@ function AccountRow({ account, onRemove }: { account: Account; onRemove(a: Accou
               <DropdownMenuItem variant="destructive" onSelect={() => onRemove(account)}>
                 <Trash2 /> Remove account
               </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuLabel className="flex items-center gap-1.5 text-xs font-normal text-muted-foreground">
-                <FlaskConical className="size-3" /> Demo only
-              </DropdownMenuLabel>
-              <DropdownMenuItem onSelect={signOut} disabled={disconnected}>
-                <Unplug /> Simulate sign-out
-              </DropdownMenuItem>
+              {SAMPLE_MAIL && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuLabel className="flex items-center gap-1.5 text-xs font-normal text-muted-foreground">
+                    <FlaskConical className="size-3" /> Demo only
+                  </DropdownMenuLabel>
+                  <DropdownMenuItem onSelect={signOut} disabled={disconnected}>
+                    <Unplug /> Simulate sign-out
+                  </DropdownMenuItem>
+                </>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
@@ -208,12 +247,18 @@ export function AccountsSettings() {
   const accounts = useAccountStore((s) => s.accounts);
   const removeLocal = useAccountStore((s) => s.removeLocal);
   const [removing, setRemoving] = useState<Account | null>(null);
+  useReconnectResult();
 
   async function confirmRemove() {
     if (!removing) return;
     const account = removing;
     setRemoving(null);
-    await accountService.remove(account.id);
+    try {
+      await accountService.remove(account.id);
+    } catch (e) {
+      toast.error(`Couldn't remove ${account.displayName}`, { description: e instanceof Error ? e.message : undefined });
+      return;
+    }
     removeLocal(account.id);
     void useInboxStore.getState().refreshCounts();
     toast.success(`Removed ${account.displayName}`, {
