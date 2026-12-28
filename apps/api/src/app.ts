@@ -18,6 +18,8 @@ import { createActionQueue, createSendQueue, createSyncQueue, type ActionQueue, 
 import { createMailProviders, type MailProviders } from "./mail/providers";
 import { mailboxRoutes } from "./routes/mailboxes";
 import { threadRoutes } from "./routes/threads";
+import { messageRoutes } from "./routes/messages";
+import { notificationRoutes } from "./routes/notifications";
 
 export interface AppDeps {
   config: Config;
@@ -96,6 +98,8 @@ export async function buildApp(deps: AppDeps, options: { logger?: boolean } = {}
       const mailProviders = deps.mailProviders ?? createMailProviders(config);
       await v1.register(mailboxRoutes, { providers: mailProviders, syncQueue });
       await v1.register(threadRoutes, { providers: mailProviders, actionQueue });
+      await v1.register(messageRoutes, { providers: mailProviders, sendQueue });
+      await v1.register(notificationRoutes);
     },
     { prefix: "/v1" },
   );
