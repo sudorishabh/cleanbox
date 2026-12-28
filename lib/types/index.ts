@@ -25,7 +25,7 @@ export interface Account {
   id: ID;
   provider: Provider;
   email: string;
-  /** Short name shown in the UI, e.g. "Personal" or "Work". */
+  /** Short name shown in the UI, e.g. "Consulting" or "Work". */
   displayName: string;
   color: AccountColor;
   syncState: SyncState;

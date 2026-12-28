@@ -102,7 +102,7 @@ export const mockDevTools = {
         account.errorMessage =
           account.provider === "outlook"
             ? "Microsoft signed you out of Outlook. Reconnect to keep your work email syncing."
-            : "Google revoked access to Gmail. Reconnect to keep your personal email syncing.";
+            : "Google revoked access to Gmail. Reconnect to keep your consulting email syncing.";
         persistAccounts();
         return account;
       },

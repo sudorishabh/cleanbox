@@ -30,7 +30,7 @@ const PREVIEW: { from: string; subject: string; status: ActionStatus; type?: Ema
   { from: "Priya Shah", subject: "Q3 roadmap deck: need your input by Thursday", status: "needs_reply" },
   { from: "Rachel Kim", subject: "Invitation: Board prep sync", status: "needs_reply", type: "meeting" },
   { from: "Harborline Insurance", subject: "Claim HL-30984: documents received", status: "follow_up_due" },
-  { from: "Amazon", subject: "Your order has shipped", status: "fyi", type: "receipt" },
+  { from: "Ledgerly", subject: "Loop Logistics paid invoice INV-2036", status: "fyi", type: "receipt" },
 ];
 
 export function WelcomeStep({ onStart }: { onStart(): void }) {
@@ -89,7 +89,7 @@ export function ProviderStep({
     <div className="mx-auto max-w-md">
       <StepHeading
         title={connected.length ? "Connect another account" : "Connect an email account"}
-        description="Add both work and personal mail. Each account gets its own color."
+        description="Add every mailbox you work from, like your company and consulting accounts. Each gets its own color."
       />
       <div className="space-y-3">
         {(["gmail", "outlook"] as const).map((p) => {

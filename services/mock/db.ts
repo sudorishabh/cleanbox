@@ -1,5 +1,6 @@
 import { buildSeed, type Seed } from "@/lib/mock/build";
 import type { Account, ID, Thread } from "@/lib/types";
+import { migrateDemoStorage } from "./migrate";
 
 const ACCOUNTS_KEY = "clearbox:accounts";
 const THREADS_KEY = "clearbox:threads";
@@ -97,6 +98,7 @@ export function resetDemoData() {
  */
 export function getDb(): MockDb {
   if (!db) {
+    migrateDemoStorage();
     const seed = buildSeed(new Date());
     const persisted = readPersisted();
     for (const account of seed.accounts) Object.assign(account, persisted.overrides[account.id]);

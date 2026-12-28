@@ -4,7 +4,7 @@ import type { Person } from "@/lib/types";
 export const PEOPLE = {
   // The user, one identity per account
   meWork: { name: "Alex Morgan", email: "alex.morgan@northwindlabs.co" },
-  mePersonal: { name: "Alex Morgan", email: "alexmorgan.mail@gmail.com" },
+  meConsulting: { name: "Alex Morgan", email: "alex@morganadvisory.co" },
 
   // Work: Northwind Labs
   priya: { name: "Priya Shah", email: "priya.shah@northwindlabs.co", isVip: true, relationship: "Your manager" },
@@ -33,33 +33,38 @@ export const PEOPLE = {
   phishWork: { name: "Microsoft 365 Security", email: "no-reply@m365-verify-account.co" },
   travelDesk: { name: "Northwind Travel Desk", email: "travel@northwindlabs.co" },
 
-  // Personal
-  mom: { name: "Linda Morgan", email: "linda.morgan@outlook.com", isVip: true, relationship: "Family" },
-  jamie: { name: "Jamie Chen", email: "jamie.chen@gmail.com", isVip: true, relationship: "Partner" },
-  ravi: { name: "Ravi Kumar", email: "ravi.kumar@gmail.com", relationship: "Friend" },
-  ellie: { name: "Ellie Brooks", email: "ellie.brooks@gmail.com", relationship: "Friend" },
-  greg: { name: "Greg Patterson", email: "greg@pattersonproperties.com", relationship: "Landlord" },
-  dentist: { name: "Bright Smile Dental", email: "appointments@brightsmiledental.com" },
-  amazon: { name: "Amazon", email: "order-update@amazon.com" },
+  // Consulting practice: clients and partners
+  sofia: { name: "Sofia Marin", email: "sofia.marin@verdantfoods.com", isVip: true, relationship: "Client (COO, Verdant Foods)" },
+  verdantLegal: { name: "Tom Becker", email: "tom.becker@verdantfoods.com", relationship: "Client legal counsel" },
+  verdantAp: { name: "Verdant Foods Accounts Payable", email: "ap@verdantfoods.com" },
+  ben: { name: "Ben Adeyemi", email: "ben@looplogistics.io", relationship: "Client (Founder, Loop Logistics)" },
+  grace: { name: "Grace Liu", email: "grace@morganadvisory.co", isVip: true, relationship: "Your business partner" },
+  diego: { name: "Diego Santos", email: "diego@santosstudio.design", relationship: "Freelance designer" },
+  accountant: { name: "Martin Kowalski", email: "martin@kowalskireed.com", relationship: "Accountant" },
+  helen: { name: "Helen Ortiz", email: "h.ortiz@lakeshore.edu", relationship: "Professor, Lakeshore University" },
+  podcastHost: { name: "Mark Ellison", email: "mark@operatorhour.fm", relationship: "Podcast host" },
+  peer: { name: "Ellie Brooks", email: "ellie@brooksstrategy.com", relationship: "Peer consultant" },
+
+  // Consulting practice: vendors and services
   skyharbor: { name: "SkyHarbor Airlines", email: "itinerary@skyharbor.com" },
-  lumenBank: { name: "Lumen Bank", email: "statements@lumenbank.com" },
-  cityUtilities: { name: "City Power & Water", email: "billing@citypowerwater.gov" },
-  peakFitness: { name: "Peak Fitness", email: "members@peakfitness.club" },
-  trailhead: { name: "Trailhead Outfitters", email: "orders@trailheadoutfitters.com" },
-  trailheadPromo: { name: "Trailhead Outfitters", email: "deals@trailheadoutfitters.com" },
-  brewCo: { name: "Brew & Bean", email: "hello@brewandbean.coffee" },
-  streamBox: { name: "StreamBox", email: "offers@streambox.tv" },
-  dailySip: { name: "The Daily Sip", email: "morning@thedailysip.com" },
-  saltFern: { name: "Salt & Fern Kitchen", email: "recipes@saltandfern.com" },
+  insurer: { name: "Harborline Insurance", email: "business@harborline.com" },
+  lumenBank: { name: "Lumen Bank Business", email: "statements@lumenbank.com" },
+  awsBilling: { name: "Amazon Web Services", email: "aws-billing@amazon.com" },
+  amazonBusiness: { name: "Amazon Business", email: "order-update@amazon.com" },
+  ledgerly: { name: "Ledgerly", email: "notifications@ledgerly.app" },
+  meetwave: { name: "Meetwave", email: "billing@meetwave.io" },
+  foundry: { name: "Foundry Coworking", email: "members@foundrycowork.com" },
+  foundryPromo: { name: "Foundry Coworking", email: "hello@foundrycowork.com" },
+  slideCraft: { name: "SlideCraft Pro", email: "offers@slidecraft.app" },
+  cloudDesk: { name: "CloudDesk", email: "team@clouddesk.io" },
+  summit: { name: "SaaS Leaders Summit", email: "speakers@saasleaders.org" },
+  productGuild: { name: "Product Guild", email: "events@productguild.org" },
+  morningBrief: { name: "The Morning Brief", email: "brief@morningbrief.news" },
+  consultingQuarterly: { name: "Consulting Quarterly", email: "editors@consultingquarterly.com" },
   fieldNotes: { name: "Field Notes by Ana Ruiz", email: "ana@fieldnotes.substack.com" },
-  eventique: { name: "Eventique Tickets", email: "tickets@eventique.com" },
-  marathon: { name: "Riverside City Marathon", email: "runners@riversidemarathon.org" },
-  fixIt: { name: "Carlos Mendez", email: "carlos@mendezrenovations.com", relationship: "Contractor" },
-  insurer: { name: "Harborline Insurance", email: "claims@harborline.com" },
-  dmv: { name: "State Motor Vehicles", email: "renewals@dmv-services.gov" },
-  cryptoSpam: { name: "Crypto Gains Club", email: "vip@crypto-gains-club.biz" },
-  parcelSpam: { name: "Parcel Delivery Notice", email: "notice@parcel-redelivery-help.net" },
-  prizeSpam: { name: "Rewards Center", email: "winner@claim-your-reward-now.info" },
+  seoSpam: { name: "Rank Boost Agency", email: "growth@rankboost-guaranteed.biz" },
+  domainSpam: { name: "Domain Services Center", email: "renewals@domain-registry-notice.net" },
+  awardSpam: { name: "Global Business Awards", email: "nominations@top100-consultants-award.info" },
 } satisfies Record<string, Person>;
 
 export type PersonKey = keyof typeof PEOPLE;

@@ -16,10 +16,10 @@ import type {
 } from "@/lib/types";
 import { PEOPLE, type PersonKey } from "./people";
 import type { ThreadSpec } from "./spec";
-import { PERSONAL_THREADS } from "./threads/personal";
+import { CONSULTING_THREADS } from "./threads/consulting";
 import { WORK_THREADS } from "./threads/work";
 
-export const ACCOUNT_IDS = { work: "acc-work", personal: "acc-personal" } as const;
+export const ACCOUNT_IDS = { work: "acc-work", consulting: "acc-consulting" } as const;
 
 export interface Seed {
   accounts: Account[];
@@ -30,7 +30,7 @@ export interface Seed {
   stats: DailyStat[];
 }
 
-const ME_KEYS: PersonKey[] = ["meWork", "mePersonal"];
+const ME_KEYS: PersonKey[] = ["meWork", "meConsulting"];
 
 function buildAccounts(now: Date): Account[] {
   return [
@@ -45,10 +45,10 @@ function buildAccounts(now: Date): Account[] {
       connectedAt: addDays(now, -120).toISOString(),
     },
     {
-      id: ACCOUNT_IDS.personal,
+      id: ACCOUNT_IDS.consulting,
       provider: "gmail",
-      email: PEOPLE.mePersonal.email,
-      displayName: "Personal",
+      email: PEOPLE.meConsulting.email,
+      displayName: "Consulting",
       color: "coral",
       syncState: "synced",
       lastSyncedAt: subMinutes(now, 4).toISOString(),
@@ -64,7 +64,7 @@ export function buildLabels(): Category[] {
     ["lbl-hiring", "Hiring", "teal", "briefcase"],
     ["lbl-travel", "Travel", "sky", "plane"],
     ["lbl-finance", "Finance", "lime", "bookmark"],
-    ["lbl-home", "Home", "amber", "heart"],
+    ["lbl-clients", "Clients", "amber", "star"],
   ];
   return labels.map(([id, name, color, icon], order) => ({
     id: `label:${id}`,
@@ -247,7 +247,7 @@ function buildStats(now: Date): DailyStat[] {
  * service layer so dates are never read during render.
  */
 export function buildSeed(now: Date): Seed {
-  const specs = [...WORK_THREADS, ...PERSONAL_THREADS];
+  const specs = [...WORK_THREADS, ...CONSULTING_THREADS];
   return {
     accounts: buildAccounts(now),
     labels: buildLabels(),

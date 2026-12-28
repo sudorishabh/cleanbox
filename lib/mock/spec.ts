@@ -40,7 +40,7 @@ export interface MeetingSpec {
 
 export interface ThreadSpec {
   id: string;
-  account: "work" | "personal";
+  account: "work" | "consulting";
   subject: string;
   status: ActionStatus;
   type: EmailType | null;

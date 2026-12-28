@@ -2,6 +2,7 @@ import { defaultCategories } from "@/lib/categories";
 import { buildLabels } from "@/lib/mock/build";
 import type { Settings } from "@/lib/types";
 import type { SettingsService, SettingsSnapshot } from "../types";
+import { migrateDemoStorage } from "./migrate";
 import { simulate } from "./simulate";
 
 const SETTINGS_KEY = "clearbox:settings";
@@ -55,6 +56,7 @@ export const mockSettingsService: SettingsService = {
   get() {
     return simulate(
       () => {
+        migrateDemoStorage();
         const raw = typeof window !== "undefined" ? window.localStorage.getItem(SETTINGS_KEY) : null;
         if (!raw) return defaults();
         try {
