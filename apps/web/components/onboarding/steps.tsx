@@ -9,6 +9,7 @@ import { AccountColorPicker } from "@/components/settings/accounts-settings";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { APP_NAME } from "@/lib/config";
+import { USE_MOCK } from "@/lib/env";
 import type { Account, AccountColor, ActionStatus, Counts, EmailType, Provider } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -48,7 +49,9 @@ export function WelcomeStep({ onStart }: { onStart(): void }) {
           Connect your first account
         </Button>
         <p className="mt-3 text-xs text-muted-foreground">
-          This is a demo. Nothing signs in for real and no email leaves your browser.
+          {USE_MOCK
+            ? "This is a demo. Nothing signs in for real and no email leaves your browser."
+            : "Connecting a mailbox is still a demo: it adds sample email, and no email leaves your browser."}
         </p>
       </div>
       <figure aria-label="Example of sorted email" className="rounded-2xl border bg-card p-2 shadow-sm">
