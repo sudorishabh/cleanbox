@@ -90,9 +90,8 @@ Keeping Clearbox and Gmail in step:
   then the bell tells you too. The worker has to be running at the send time.
 - **Google expires the access of apps in Testing after 7 days.** The account then shows as
   disconnected; choose **Reconnect**, which picks up from where sync stopped.
-- **Not yet:** AI sorting (Milestone 4: sorting uses Gmail's spam and category labels, list headers,
-  invites and receipt patterns for now), AI writing and the briefing (Milestone 5), and follow-up
-  reminders (Milestone 7, so "Remind me if no reply" is hidden).
+- **Not yet:** AI writing, summaries and the briefing (Milestone 5), and follow-up reminders
+  (Milestone 7, so "Remind me if no reply" is hidden).
 
 #### Gmail push (optional, off by default)
 
@@ -107,6 +106,25 @@ the API and a Pub/Sub topic (Pub/Sub asks for a billing account; its volume here
 3. Set `GOOGLE_PUBSUB_TOPIC` (`projects/<project>/topics/<topic>`), `GOOGLE_PUBSUB_PUSH_AUDIENCE` (the
    URL) and `GOOGLE_PUBSUB_PUSH_SERVICE_ACCOUNT` (its email), then restart. Mailboxes are watched when
    they connect, and the worker renews watches daily. The minute poll keeps running as a safety net.
+
+### Turn on AI sorting
+
+Without an OpenAI key, Clearbox sorts by Gmail's spam and category labels, list headers, invitations
+and receipt patterns. With one, the worker also classifies the conversations those can't sort: the
+type, who should reply (which sets Needs reply, Waiting and FYI), priority, action items and meeting
+times. OpenAI bills each call, so follow [docs/setup/openai.md](docs/setup/openai.md): it sets a
+spending cap, keeps data sharing off and runs the eval before you rely on it.
+
+- **What's sent:** the sender, recipients, subject and date, the last message's own text (quotes and
+  signatures removed, about 1,500 tokens at most) and 300 characters of the message before it.
+  Attachments and whole threads are never sent. Every request uses `store: false`.
+- **What's kept:** the category, priority, a one-line reason, action items and meetings, with token
+  counts per day in `ai_usage`. A conversation is classified again only when a new message arrives.
+- **Unsure:** below `AI_UNSURE_THRESHOLD` (0.6) the type chip asks "Is this a task?". Answering, or
+  choosing another type, applies it and saves the correction. The model sees your 20 most recent
+  corrections, and only yours, when it sorts your next mail.
+- **The eval:** `pnpm --filter @clearbox/ai eval` scores the classifier on 50 fictional threads and
+  reports accuracy per type, latency and cost per email. It makes billed calls, so it never runs in CI.
 
 ### Session secret rotation
 
