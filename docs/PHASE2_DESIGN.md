@@ -106,9 +106,10 @@ flowchart LR
 | --- | --- |
 | `sync` | `initial-sync` (paged), `incremental-sync` (from a history cursor or delta link), `full-resync` |
 | `classify` | Classify a thread after a new message; backfill batches for the initial sync |
-| `provider-actions` | Archive, spam, read, star, label or category mirroring, RSVP, add to calendar. Each is idempotent and retried. |
+| `provider-actions` | Archive, spam, read, star, label or category mirroring. Each is idempotent and retried. RSVP and add to calendar run while the user waits (Milestone 7 notes). |
 | `send` | Send now; "Send later" sends a provider draft from a delayed job (§9, decision 5) |
-| `timers` | Delayed jobs: follow-up due, snooze wake-up, reminder due |
+| `timers` | One repeatable job every 30 seconds that fires due snoozes, follow-ups and waits from the database (Milestone 7 notes) |
+| `calendar` | Read a new invitation from the provider into `meetings` |
 | `maintenance` | Repeatable jobs: renew Gmail watches (daily), renew Graph subscriptions (before the 7-day limit), proactive token refresh, the morning briefing (per user time zone), purge expired caches |
 
 **Live updates**
@@ -990,11 +991,13 @@ The first matching rule wins:
 | 2 | `snoozedUntil > now` | `reminder` |
 | 3 | The user set a status manually since the last message | that status |
 | 4 | The last message is from someone else and `responseExpectation = from_me` | `needs_reply` |
-| 5 | The last message is from me, `responseExpectation = from_others`, and the wait is longer than the follow-up setting | `follow_up_due` |
+| 5 | The last message is from me, `responseExpectation = from_others`, and the wait is longer than the follow-up setting; or the last message is from me and a follow-up the user asked for is past its time | `follow_up_due` |
 | 6 | The last message is from me and `responseExpectation = from_others` | `waiting` |
 | 7 | Otherwise | `fyi` |
 
 A new message clears both `doneAt` and the manual override, so a reply to a finished thread brings it back.
+
+A follow-up the user asked for ("remind me if no reply in N days") is passed as `followUpDueAt`. It wins over rule 3 when the manual status is `waiting`, so a thread the user moved to Waiting still falls due. It also applies in rule 5 whatever `responseExpectation` says, because the user asked. `nextStatusChangeAt` gives the time the status would next change with no new message (a snooze ending, a follow-up or a wait falling due), and is stored as `classifications.next_check_at` for the timer sweep.
 
 Fixture threads in `packages/shared/test/fixtures/status/` cover every row:
 - each rule's boundary, such as exactly N days and one minute;
@@ -1300,6 +1303,18 @@ Decisions made while building M2, within the plan above:
 - **Disconnect can't revoke Outlook access.** Microsoft has no per-app revocation; `revokeSignInSessions` would sign the person out everywhere. Clearbox deletes its copy, and docs/setup/microsoft.md says where to remove the app.
 - **Push is optional and off locally.** With `PUBLIC_WEBHOOK_BASE_URL` set, each Outlook mailbox subscribes to `me/messages` for just under 7 days, with a random `clientState` of which only the SHA-256 hash is stored. The worker renews subscriptions ending within 2 days each night, and lifecycle events renew (`reauthorizationRequired`), recreate (`subscriptionRemoved`) or queue a delta read (`missed`). Notifications that fail the check get a 202 and are dropped, so Graph stops retrying. The Graph routes accept bodies up to 512 KB (a full batch of 1,000 notifications) and 600 posts a minute. The minute poll covers Outlook as it does Gmail.
 - **"Calendar" in M6 means invitations are recognized:** Outlook delivers them as `eventMessage`, which sets `hasCalendarPart`. Graph doesn't expose the raw `.ics`, so M7's RSVP and add-to-calendar use the Graph event, as §4's action mapping says, for both providers.
+
+### Milestone 7 notes
+
+- **Timers live in the database, not in delayed jobs.** §1 planned one delayed job per timer. Instead, each classification stores `next_check_at` (when its status would change on its own), and each follow-up its `due_at`. A repeatable `timers` job runs every 30 seconds, picks up what's due (500 at a time) and fires it. A worker restart or an emptied Redis loses nothing; a timer fires at most 30 seconds late. Every change is a conditional update, so two sweeps can't notify twice. The migration sets `next_check_at = now()` on every Waiting and Reminder thread, so the first sweep catches up.
+- **What fires.** A snooze ending clears the snooze and its Reminder status and notifies `snooze_wake`. A follow-up falling due moves to `due` and notifies `follow_up_due`. A wait passing the default follow-up setting only changes the status. Needs-reply notifications aren't sent: which notifications the user wants is still a browser setting.
+- **Follow-ups.** One open follow-up per thread (a partial unique index); setting another replaces it. It waits on the first person my last message went to, other than me. Someone else's reply after it was set resolves it. The composer's "Remind me if no reply" sets one after Send now, or after a Send later message goes out. Routes: `GET/POST /follow-ups` and `DELETE /follow-ups/:id`.
+- **Nudges are drafted when asked for.** `suggestedNudge` isn't stored. The follow-up card, the board and the dashboard call `POST /follow-ups/:id/nudge` (the strong model, feature `nudge`) when the user clicks; with AI off they open an empty reply.
+- **Invitations.** Sync queues each new invitation from someone else, 30 days old or less, on the `calendar` queue. Gmail reads the `text/calendar` part (parsed in `packages/providers/src/ics.ts`, with time zones, all-day events and join links); Outlook reads the `eventMessage` and its event. Each becomes one `meetings` row per thread and iCalendar UID (`source = ical`), which replaces what the model read from the text. A new time sets `previous_start_at` and notifies `meeting_change`; a cancellation does too, once. An answer given in Clearbox is kept when Gmail's copy of an update still says unanswered.
+- **RSVP and add to calendar run while the user waits** (`POST /meetings/:id/rsvp` and `/calendar`), not on the `provider-actions` queue as §1 planned, so a failure shows on the card at once and nothing is answered late without the user knowing. Only meetings from an invitation can be answered; the API returns `invitation: true` on those. Gmail answers through Google Calendar (`events.patch` with only the user's own attendee entry, `sendUpdates=all`), Outlook through the event's `accept`, `tentativelyAccept` or `decline`. Adding reuses the invitation's event when it's already on the calendar, and never invites anyone.
+- **Calendar errors.** A 403 from a calendar call is `forbidden`, not a revoked grant, so a missing calendar scope doesn't disconnect the mailbox. The card says to reconnect and allow calendar access. An invitation not on the Google calendar can't be answered from Clearbox ("not on your calendar").
+- **The RSVP test is yours to run** (§9, decision 2): docs/setup/rsvp-test.md. The contract suite checks both adapters against fakes; only a real invitation shows whether `calendar.events.owned` is enough.
+- **Meeting titles are stored as plain text,** as in the confirmed schema (§2). They come from invitations now, not only from the model. M8's checklist should decide whether to encrypt them like subjects.
 
 ---
 
