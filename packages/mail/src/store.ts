@@ -4,7 +4,7 @@ import type { ActionStatus, EmailType, PriorityLevel } from "@clearbox/shared";
 import { encryptField, fieldAad, type KeyRing } from "@clearbox/shared/crypto";
 import { and, eq, notInArray } from "drizzle-orm";
 import { v7 as uuidv7 } from "uuid";
-import { classifyThread, isFromMe, type UserState } from "./classify";
+import { classifyThread, isFromMe, type AiVerdict, type UserState } from "./classify";
 
 export interface SaveContext {
   db: Database;
@@ -12,6 +12,8 @@ export interface SaveContext {
   mailbox: { id: string; userId: string; email: string };
   followUpDays: number;
   now: Date;
+  /** Called after the save commits for a thread whose new last message signals couldn't sort. */
+  needsAi?: (threadId: string) => void;
 }
 
 const PREVIEW_MAX = 200;
@@ -39,9 +41,16 @@ function participantsOf(messages: ProviderMessageMeta[], me: string) {
 
 type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
-async function userStateOf(tx: Tx, thread: typeof schema.threads.$inferSelect | undefined): Promise<UserState> {
-  if (!thread) return { doneAt: null, snoozedUntil: null, statusOverride: null, lockedType: null, lockedPriority: null };
+type ClassificationRow = typeof schema.classifications.$inferSelect;
+
+async function classificationOf(tx: Tx, thread: typeof schema.threads.$inferSelect | undefined) {
+  if (!thread) return undefined;
   const [c] = await tx.select().from(schema.classifications).where(eq(schema.classifications.threadId, thread.id));
+  return c;
+}
+
+function userStateOf(thread: typeof schema.threads.$inferSelect | undefined, c: ClassificationRow | undefined): UserState {
+  if (!thread) return { doneAt: null, snoozedUntil: null, statusOverride: null, lockedType: null, lockedPriority: null };
   return {
     doneAt: thread.doneAt,
     snoozedUntil: thread.snoozedUntil,
@@ -147,19 +156,23 @@ export async function saveThread(
         ),
       );
 
-    const user = await userStateOf(tx, existing);
+    const previous = await classificationOf(tx, existing);
+    const user = userStateOf(existing, previous);
     const clearDoneOverride = reopened && user.statusOverride?.status === "done";
+    // An AI pass on this same last message still holds; a new message needs a new one.
+    const kept = previous?.model && previous.classifiedMessageId === lastMessageRowId ? previous : undefined;
     const c = classifyThread({
       messages: sorted,
       mailboxEmail: mailbox.email,
       followUpDays: ctx.followUpDays,
       now,
       user: reopened ? { ...user, doneAt: null, statusOverride: clearDoneOverride ? null : user.statusOverride } : user,
+      ai: kept && verdictOf(kept),
     });
     const classification = {
       status: c.status,
       type: c.type,
-      unsure: false,
+      unsure: c.unsure,
       responseExpectation: c.responseExpectation,
       priorityLevel: c.priorityLevel,
       priorityScore: c.priorityScore,
@@ -167,7 +180,7 @@ export async function saveThread(
       confidence: c.confidence,
       reason: c.reason,
       source: c.source,
-      model: null,
+      model: kept?.model ?? null,
       classifiedMessageId: lastMessageRowId,
       ...(clearDoneOverride ? { statusOverride: null, statusOverrideAt: null } : {}),
       updatedAt: now,
@@ -177,6 +190,22 @@ export async function saveThread(
       .values({ threadId, userId: mailbox.userId, ...classification })
       .onConflictDoUpdate({ target: schema.classifications.threadId, set: classification });
 
-    return threadId;
+    return { threadId, needsAi: !kept && !c.signalDecided };
+  }).then((saved) => {
+    if (!saved) return null;
+    if (saved.needsAi) ctx.needsAi?.(saved.threadId);
+    return saved.threadId;
   });
+}
+
+/** The AI's part of a stored classification, to carry over while the last message is unchanged. */
+export function verdictOf(c: ClassificationRow): AiVerdict {
+  return {
+    type: (c.type as EmailType | null) ?? null,
+    responseExpectation: c.responseExpectation,
+    priority: { level: c.priorityLevel as PriorityLevel, score: c.priorityScore, reasons: c.priorityReasons },
+    confidence: c.confidence,
+    reason: c.reason,
+    unsure: c.unsure,
+  };
 }

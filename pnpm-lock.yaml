@@ -298,6 +298,9 @@ importers:
 
   packages/mail:
     dependencies:
+      '@clearbox/ai':
+        specifier: workspace:*
+        version: link:../ai
       '@clearbox/db':
         specifier: workspace:*
         version: link:../db

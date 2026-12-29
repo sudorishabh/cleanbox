@@ -3,6 +3,7 @@ import { QUEUES } from "@clearbox/shared";
 import { Queue } from "bullmq";
 import type { Redis } from "ioredis";
 import type { ActionJob } from "./actions";
+import type { ClassifyJob } from "./ai";
 import type { SendJob } from "./send";
 import type { SyncJob } from "./sync";
 
@@ -11,6 +12,8 @@ export const SYNC_ATTEMPTS = 6;
 export const ACTION_JOB = "apply-actions";
 export const ACTION_ATTEMPTS = 6;
 export const SEND_JOB = "send-draft";
+export const CLASSIFY_JOB = "classify-thread";
+export const CLASSIFY_ATTEMPTS = 5;
 
 /** Enqueues sync pages. Payloads hold ids, times and a page token: never content or tokens. */
 export interface SyncQueue {
@@ -98,4 +101,44 @@ export function createSendQueue(connection: Redis, now: () => Date = () => new D
 export function sendBackoff(attemptsMade: number, error?: Error): number {
   if (error instanceof ProviderError && error.retryAfterMs) return Math.min(error.retryAfterMs, 15 * 60 * 1000);
   return 2 * 60 * 1000 * 2 ** Math.max(0, attemptsMade - 1);
+}
+
+/**
+ * AI classification. One waiting job per thread: a second message before it runs is
+ * covered, since the job reads the thread's last message when it starts. New mail
+ * (priority 1) goes ahead of a first sync's backlog (priority 10).
+ */
+export interface ClassifyQueue {
+  enqueue(jobs: ClassifyJob[]): Promise<void>;
+  close(): Promise<void>;
+}
+
+export function createClassifyQueue(connection: Redis): ClassifyQueue {
+  const queue = new Queue<ClassifyJob>(QUEUES.classify, { connection });
+  return {
+    async enqueue(jobs) {
+      if (jobs.length === 0) return;
+      await queue.addBulk(
+        jobs.map((data) => ({
+          name: CLASSIFY_JOB,
+          data,
+          opts: {
+            attempts: CLASSIFY_ATTEMPTS,
+            backoff: { type: "llm" },
+            priority: data.backfill ? 10 : 1,
+            removeOnComplete: 500,
+            removeOnFail: 500,
+            deduplication: { id: `classify-${data.threadId}` },
+          },
+        })),
+      );
+    },
+    close: () => queue.close(),
+  };
+}
+
+/** Retry delay for model calls: OpenAI's Retry-After when given, else 10 s doubling to 5 minutes. */
+export function classifyBackoff(attemptsMade: number, error?: Error & { retryAfterMs?: number }): number {
+  if (error?.retryAfterMs) return Math.min(error.retryAfterMs, 15 * 60 * 1000);
+  return Math.min(10_000 * 2 ** Math.max(0, attemptsMade - 1), 5 * 60 * 1000);
 }
