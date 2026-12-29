@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Download, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { EmailUsePoints } from "@/components/common/email-use";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -16,6 +17,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { APP_NAME } from "@/lib/config";
 import { dataService } from "@/services";
 import { useSessionStore } from "@/stores/session-store";
 import { SettingRow, SettingsSection, panel } from "./settings-section";
@@ -132,6 +134,17 @@ export function DataSettings() {
         </SettingRow>
       </div>
       <DeleteAccountDialog open={deleteOpen} onOpenChange={setDeleteOpen} />
+    </SettingsSection>
+  );
+}
+
+/** The short privacy summary, the same one shown before connecting a mailbox. */
+export function EmailUseSettings() {
+  return (
+    <SettingsSection id="email-use" title={`How ${APP_NAME} uses your email`}>
+      <div className="rounded-xl border bg-card p-4">
+        <EmailUsePoints />
+      </div>
     </SettingsSection>
   );
 }

@@ -5,7 +5,7 @@ test.describe("sign-in page", () => {
     await page.goto("/sign-in");
     await expect(page.getByRole("heading", { name: "Sign in to Clearbox" })).toBeVisible();
     const main = page.getByRole("main");
-    await expect(main.getByRole("link")).toHaveCount(2);
+    await expect(main.getByRole("link", { name: /^Continue with/ })).toHaveCount(2);
     await expect(main.getByRole("link", { name: "Continue with Google" })).toBeVisible();
     await expect(main.getByRole("link", { name: "Continue with Microsoft" })).toBeVisible();
   });

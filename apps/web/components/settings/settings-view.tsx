@@ -2,7 +2,7 @@
 
 import { AccountsSettings } from "./accounts-settings";
 import { CategoriesSettings } from "./categories-settings";
-import { DataSettings } from "./data-settings";
+import { DataSettings, EmailUseSettings } from "./data-settings";
 import { DemoDataSettings } from "./demo-data-settings";
 import { AiSettings, AppearanceSettings, FollowUpSettings, NotificationSettings } from "./preferences-settings";
 import { RulesSettings } from "./rules-settings";
@@ -18,7 +18,12 @@ const SECTIONS = [
   { id: "ai", label: "AI features" },
   { id: "notifications", label: "Notifications" },
   { id: "appearance", label: "Appearance" },
-  ...(USE_MOCK ? [{ id: "demo-data", label: "Demo data" }] : [{ id: "your-data", label: "Your data" }]),
+  ...(USE_MOCK
+    ? [{ id: "demo-data", label: "Demo data" }]
+    : [
+        { id: "email-use", label: "How we use email" },
+        { id: "your-data", label: "Your data" },
+      ]),
 ];
 
 /** One scrolling page with a jump list; every change saves as you make it. */
@@ -47,7 +52,14 @@ export function SettingsView() {
           <AiSettings />
           <NotificationSettings />
           <AppearanceSettings />
-          {USE_MOCK ? <DemoDataSettings /> : <DataSettings />}
+          {USE_MOCK ? (
+            <DemoDataSettings />
+          ) : (
+            <>
+              <EmailUseSettings />
+              <DataSettings />
+            </>
+          )}
         </div>
       </div>
     </div>
