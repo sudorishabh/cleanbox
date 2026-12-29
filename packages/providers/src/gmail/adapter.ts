@@ -1,6 +1,6 @@
-import { createHash } from "node:crypto";
 import { providerFetch } from "../http";
 import { buildRawMessage } from "../mime";
+import { mapLimit } from "../util";
 import { ProviderError, type MailAction, type MailProvider, type ProviderContext, type SentMessage, type TokenSet } from "../types";
 import { extractBody, toMessageMeta, type GmailMessage } from "./parse";
 
@@ -92,20 +92,6 @@ export interface GmailProviderOptions {
   fetch?: typeof fetch;
   /** Parallel requests when reading several messages' bodies. */
   concurrency?: number;
-}
-
-/** Runs `fn` over items with at most `limit` in flight, keeping order. */
-async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
-  const out = new Array<R>(items.length);
-  let next = 0;
-  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
-    while (next < items.length) {
-      const i = next++;
-      out[i] = await fn(items[i]!);
-    }
-  });
-  await Promise.all(workers);
-  return out;
 }
 
 /** The ID token came straight from Google's token endpoint over TLS, so its claims are read, not re-verified. */
@@ -350,6 +336,3 @@ export function createGmailProvider(options: GmailProviderOptions): MailProvider
     },
   };
 }
-
-/** PKCE S256 challenge for a verifier. */
-export const pkceChallenge = (verifier: string) => createHash("sha256").update(verifier).digest("base64url");
