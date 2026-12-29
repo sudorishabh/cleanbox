@@ -1,4 +1,5 @@
 import { convert } from "html-to-text";
+import { header as find, isAutomated, listUnsubscribe, stripAngles } from "../headers";
 import type { Address, ProviderMessageMeta } from "../types";
 
 /** The subset of Gmail's MessagePart that Clearbox reads. */
@@ -19,8 +20,7 @@ export interface GmailMessage {
   payload?: GmailPart;
 }
 
-const header = (part: GmailPart | undefined, name: string) =>
-  part?.headers?.find((h) => h.name.toLowerCase() === name.toLowerCase())?.value?.trim() || undefined;
+const header = (part: GmailPart | undefined, name: string) => find(part?.headers, name);
 
 /** Splits an address list on commas outside quotes and angle brackets. */
 function splitAddresses(value: string): string[] {
@@ -95,25 +95,6 @@ function attachmentsOf(payload: GmailPart | undefined): ProviderMessageMeta["att
   return out;
 }
 
-function listUnsubscribe(payload: GmailPart | undefined): ProviderMessageMeta["listUnsubscribe"] {
-  const value = header(payload, "List-Unsubscribe");
-  if (!value) return undefined;
-  const targets = [...value.matchAll(/<([^>]+)>/g)].map((m) => m[1]!.trim());
-  const url = targets.find((t) => /^https:\/\//i.test(t));
-  const mailto = targets.find((t) => /^mailto:/i.test(t));
-  if (!url && !mailto) return undefined;
-  const oneClick = /List-Unsubscribe=One-Click/i.test(header(payload, "List-Unsubscribe-Post") ?? "");
-  return { url, mailto, oneClick: oneClick && Boolean(url) };
-}
-
-function isAutomated(payload: GmailPart | undefined): boolean {
-  const autoSubmitted = header(payload, "Auto-Submitted")?.toLowerCase();
-  if (autoSubmitted && autoSubmitted !== "no") return true;
-  const precedence = header(payload, "Precedence")?.toLowerCase();
-  if (precedence && ["bulk", "list", "junk", "auto_reply"].includes(precedence)) return true;
-  return Boolean(header(payload, "X-Autoreply") || header(payload, "X-Autorespond"));
-}
-
 const CATEGORY_HINTS: Record<string, NonNullable<ProviderMessageMeta["providerCategoryHint"]>> = {
   CATEGORY_PROMOTIONS: "promotions",
   CATEGORY_SOCIAL: "social",
@@ -121,8 +102,6 @@ const CATEGORY_HINTS: Record<string, NonNullable<ProviderMessageMeta["providerCa
   CATEGORY_FORUMS: "forums",
   CATEGORY_PERSONAL: "focused",
 };
-
-const stripAngles = (id: string | undefined) => id?.replace(/^<|>$/g, "") || undefined;
 
 /** Turns a Gmail message (metadata and part structure, no body data) into ProviderMessageMeta. */
 export function toMessageMeta(message: GmailMessage): ProviderMessageMeta {
@@ -148,9 +127,9 @@ export function toMessageMeta(message: GmailMessage): ProviderMessageMeta {
     isRead: !labels.includes("UNREAD"),
     isStarred: labels.includes("STARRED"),
     attachments: attachmentsOf(payload),
-    listUnsubscribe: listUnsubscribe(payload),
+    listUnsubscribe: listUnsubscribe(payload?.headers),
     listId: header(payload, "List-Id"),
-    automated: isAutomated(payload),
+    automated: isAutomated(payload?.headers),
     hasCalendarPart: [...walk(payload)].some(isCalendar),
     providerCategoryHint: hint ?? (labels.length ? "other" : undefined),
   };
