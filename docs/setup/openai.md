@@ -51,10 +51,21 @@ pnpm --filter @clearbox/ai eval             # full run: 50 threads x 2 prompts =
 
 The report lands in `packages/ai/eval/reports/`, with accuracy per type, status accuracy, latency and cost per email. It ends with a recommendation for the prompt and for `AI_UNSURE_THRESHOLD`. Nothing changes until you decide.
 
+Then the summary eval, which decides whether summaries stay on gpt-6-luna:
+
+```sh
+pnpm --filter @clearbox/ai eval:summary --limit 3   # smoke test: 6 calls
+pnpm --filter @clearbox/ai eval:summary             # full run: 30 threads x 2 models = 60 calls
+```
+
+It writes a report and a side-by-side sheet showing each thread's two summaries as A and B. Mark the better one in each pair, then run the `--tally` command the sheet gives to count your picks.
+
 ## 7. Turn it on
 
 Restart `pnpm dev`. The worker logs `ai: { model: "gpt-6-luna", effort: "low" }` when it starts; without a key it logs that mail is sorted by rules and signals only.
 
 New mail that signals can't sort is classified within seconds. A freshly connected mailbox's backlog is classified newest first, behind new mail, and Settings → Accounts shows "Sorting with AI: 120 of 1,840" until it's done. `AI_CLASSIFY_MAX_PER_MINUTE` (default 60) and `AI_CLASSIFY_MAX_PER_MINUTE_PER_USER` (default 20) pace it. If OpenAI answers 429, the queue pauses for the time it asks.
 
-To stop AI sorting, remove `OPENAI_API_KEY` and restart. Results already stored stay until the next message in each conversation.
+The web app shows the AI features once the API has the key: the summary and suggested replies when you open a thread, "Draft full reply", "AI assist" in the composer, chips for plain-language search in the command palette (Ctrl K), and the briefing on the dashboard, written on your first visit each day.
+
+To stop AI, remove `OPENAI_API_KEY` and restart both. The AI features disappear from the app. Sorting already stored stays until the next message in each conversation.
