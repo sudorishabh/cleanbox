@@ -2,6 +2,7 @@ import { LlmError, REWRITE_MAX_CHARS, SEARCH_MAX_CHARS, type LlmProvider } from 
 import {
   AssistError,
   briefingForUser,
+  followUpNudge,
   parseSearchForUser,
   rewriteForUser,
   threadDraftReply,
@@ -100,6 +101,14 @@ export async function assistRoutes(app: FastifyInstance, opts: { providers: Mail
     const { threadId, tone } = DraftBody.parse(request.body);
     const d = deps();
     return { text: await answer(reply, () => threadDraftReply(d, request.session!.userId, threadId, tone)) };
+  });
+
+  /** A drafted follow-up for someone who hasn't replied. The user reviews it before sending. */
+  app.post("/follow-ups/:id/nudge", { preHandler: requireSession, config: limits }, async (request, reply) => {
+    const { id } = IdParams.parse(request.params);
+    const { tone } = RepliesBody.parse(request.body ?? {});
+    const d = deps();
+    return { text: await answer(reply, () => followUpNudge(d, request.session!.userId, id, tone)) };
   });
 
   app.post("/ai/rewrite", { preHandler: requireSession, config: limits }, async (request, reply) => {

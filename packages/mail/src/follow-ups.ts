@@ -57,15 +57,17 @@ export function toFollowUp(row: FollowUpRow, mailboxId: string): FollowUp {
   };
 }
 
-/** Who a reminder waits on: the first recipient of my last message, else the first other participant. */
+/** Who a reminder waits on: the first other recipient of my last message, else the first other participant. */
 async function waitingOnFor(db: Db, thread: typeof schema.threads.$inferSelect) {
+  const [mailbox] = await db.select({ email: schema.mailboxes.email }).from(schema.mailboxes).where(eq(schema.mailboxes.id, thread.mailboxId));
+  const me = mailbox?.email.toLowerCase();
   const [mine] = await db
     .select({ to: schema.messages.toRecipients })
     .from(schema.messages)
     .where(and(eq(schema.messages.threadId, thread.id), eq(schema.messages.isFromMe, true)))
     .orderBy(desc(schema.messages.sentAt))
     .limit(1);
-  return mine?.to[0] ?? thread.participants[0] ?? null;
+  return mine?.to.find((p) => p.email.toLowerCase() !== me) ?? thread.participants[0] ?? null;
 }
 
 /**
