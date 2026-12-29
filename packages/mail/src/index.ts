@@ -51,9 +51,12 @@ export {
   ACTION_JOB,
   CLASSIFY_ATTEMPTS,
   CLASSIFY_JOB,
+  INVITATION_ATTEMPTS,
+  INVITATION_JOB,
   classifyBackoff,
   createActionQueue,
   createClassifyQueue,
+  createInvitationQueue,
   createSendQueue,
   createSyncQueue,
   isPermanentSyncError,
@@ -64,6 +67,7 @@ export {
   syncBackoff,
   type ActionQueue,
   type ClassifyQueue,
+  type InvitationQueue,
   type SendQueue,
   type SyncQueue,
 } from "./queue";
@@ -91,6 +95,13 @@ export {
   toFollowUp,
   type FollowUpRow,
 } from "./follow-ups";
+export {
+  INVITATION_MAX_AGE_DAYS,
+  runInvitationJob,
+  saveInvitation,
+  type InvitationJob,
+  type InvitationRunResult,
+} from "./meetings";
 export { fireDueTimers, recheckThreads, statusInputOf, type TimerResult } from "./timers";
 export {
   GRAPH_LIFECYCLE_PATH,

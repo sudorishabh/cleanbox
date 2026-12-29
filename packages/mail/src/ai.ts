@@ -260,7 +260,13 @@ async function applyAnswer(
       );
     }
     await tx.delete(schema.meetings).where(and(eq(schema.meetings.threadId, job.threadId), eq(schema.meetings.source, "ai")));
-    if (switches.meetingExtraction && out.meeting && (type === "meeting" || type === "event")) {
+    // An invitation's own details are better than what the model reads from the text.
+    const [fromInvitation] = await tx
+      .select({ id: schema.meetings.id })
+      .from(schema.meetings)
+      .where(and(eq(schema.meetings.threadId, job.threadId), eq(schema.meetings.source, "ical")))
+      .limit(1);
+    if (switches.meetingExtraction && !fromInvitation && out.meeting && (type === "meeting" || type === "event")) {
       const [last] = await tx
         .select()
         .from(schema.messages)

@@ -15,7 +15,12 @@ export interface SaveContext {
   now: Date;
   /** Called after the save commits for a thread whose new last message signals couldn't sort. */
   needsAi?: (threadId: string) => void;
+  /** Called after the save commits with new, recent messages from others that carry an invitation. */
+  invitations?: (threadId: string, providerMessageIds: string[]) => void;
 }
+
+/** Invitations older than this aren't read (meetings.ts, INVITATION_MAX_AGE_DAYS). */
+const INVITATION_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 
 const PREVIEW_MAX = 200;
 
@@ -121,8 +126,17 @@ export async function saveThread(
       ).map((m) => [m.providerMessageId, m.id]),
     );
     let lastMessageRowId = "";
+    const newInvitations: string[] = [];
     for (const m of sorted) {
       const id = known.get(m.providerMessageId) ?? uuidv7();
+      if (
+        !known.has(m.providerMessageId) &&
+        m.hasCalendarPart &&
+        !isFromMe(m, mailbox.email) &&
+        m.sentAt.getTime() > now.getTime() - INVITATION_WINDOW_MS
+      ) {
+        newInvitations.push(m.providerMessageId);
+      }
       lastMessageRowId = id;
       const values = {
         ...sealContent(contentKeys, "messages", id, m.subject, m.snippet),
@@ -197,10 +211,11 @@ export async function saveThread(
       .values({ threadId, userId: mailbox.userId, ...classification })
       .onConflictDoUpdate({ target: schema.classifications.threadId, set: classification });
 
-    return { threadId, needsAi: !kept && !c.signalDecided };
+    return { threadId, needsAi: !kept && !c.signalDecided, newInvitations };
   }).then((saved) => {
     if (!saved) return null;
     if (saved.needsAi) ctx.needsAi?.(saved.threadId);
+    if (saved.newInvitations.length) ctx.invitations?.(saved.threadId, saved.newInvitations);
     return saved.threadId;
   });
 }

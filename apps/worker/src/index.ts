@@ -7,6 +7,7 @@ import {
   countBackfill,
   countBackfillDone,
   createClassifyQueue,
+  createInvitationQueue,
   createSendQueue,
   createSyncQueue,
   failActionJob,
@@ -14,18 +15,21 @@ import {
   failSendJob,
   failSyncJob,
   fireDueTimers,
+  INVITATION_ATTEMPTS,
   mailboxesToPoll,
   overdueSends,
   pushProviders,
   renewWatches,
   runActionJob,
   runClassifyJob,
+  runInvitationJob,
   runSendJob,
   runSyncJob,
   sendBackoff,
   syncBackoff,
   type ActionJob,
   type ClassifyJob,
+  type InvitationJob,
   type SendJob,
   type SyncJob,
   purgeBriefings,
@@ -58,6 +62,7 @@ if (!config.googleMail) log.warn("GOOGLE_MAIL_CLIENT_ID is not set: Gmail mailbo
 if (!config.microsoft) log.warn("MS_CLIENT_ID is not set: Outlook mailboxes won't sync");
 const pushOn = pushProviders(config.push).filter((p) => p in providers);
 const classifyQueue = createClassifyQueue(connection);
+const invitationQueue = createInvitationQueue(connection);
 // Without OPENAI_API_KEY, rules and signals sort everything and no thread is queued for AI.
 const llm = config.ai.enabled ? createOpenAiProvider({ apiKey: config.ai.apiKey!, project: config.ai.project }) : null;
 if (!llm) log.warn("OPENAI_API_KEY is not set: mail is sorted by rules and signals only");
@@ -68,6 +73,7 @@ const syncDeps = {
   tokenKeys: config.tokenKeys,
   contentKeys: config.contentKeys,
   defaultSyncDays: config.initialSyncDays,
+  readInvitations: (jobs: InvitationJob[]) => invitationQueue.enqueue(jobs),
   ...(llm
     ? {
         classify: async (threadIds: string[], o: { backfill: boolean; mailboxId: string; userId: string }) => {
@@ -219,6 +225,25 @@ sendWorker.on("failed", (job, err) => {
   sends.failed(job, err).catch((e: Error) => log.error({ type: e.name }, "recording a send failure failed"));
 });
 
+// ---------- Invitations, into meetings ----------
+const invitations = createRetryingProcessor<InvitationJob>({
+  name: "invitation",
+  run: (data) => runInvitationJob(syncDeps, data),
+  // A meeting card that couldn't be read is missed, not wrong; the email still shows the invitation.
+  fail: async () => {},
+  ids: (data) => ({ mailboxId: data.mailboxId, threadId: data.threadId }),
+  attempts: INVITATION_ATTEMPTS,
+  log,
+});
+const invitationWorker = new Worker<InvitationJob>(QUEUES.calendar, (job) => invitations.process(job), {
+  connection,
+  concurrency: 2,
+  settings: { backoffStrategy: (attemptsMade, _type, err) => syncBackoff(attemptsMade, err) },
+});
+invitationWorker.on("failed", (job, err) => {
+  invitations.failed(job, err).catch((e: Error) => log.error({ type: e.name }, "recording an invitation failure failed"));
+});
+
 // ---------- AI classification ----------
 let classifyWorker: Worker<ClassifyJob> | null = null;
 if (llm) {
@@ -247,7 +272,7 @@ if (llm) {
 
 log.info(
   {
-    queues: [QUEUES.maintenance, QUEUES.timers, QUEUES.sync, QUEUES.providerActions, QUEUES.send, ...(llm ? [QUEUES.classify] : [])],
+    queues: [QUEUES.maintenance, QUEUES.timers, QUEUES.sync, QUEUES.providerActions, QUEUES.send, QUEUES.calendar, ...(llm ? [QUEUES.classify] : [])],
     providers: Object.keys(providers),
     push: pushOn,
     ai: llm ? { model: config.ai.fast.model, effort: config.ai.fast.effort } : false,
@@ -258,8 +283,8 @@ log.info(
 const shutdown = async (signal: string) => {
   log.info({ signal }, "shutting down");
   // close() waits for running jobs to finish.
-  await Promise.all([maintenance.close(), timers.close(), syncWorker.close(), actionWorker.close(), sendWorker.close(), classifyWorker?.close()]);
-  await Promise.all([maintenanceQueue.close(), timersQueue.close(), syncQueue.close(), sendQueue.close(), classifyQueue.close()]);
+  await Promise.all([maintenance.close(), timers.close(), syncWorker.close(), actionWorker.close(), sendWorker.close(), invitationWorker.close(), classifyWorker?.close()]);
+  await Promise.all([maintenanceQueue.close(), timersQueue.close(), syncQueue.close(), sendQueue.close(), classifyQueue.close(), invitationQueue.close()]);
   await Promise.allSettled([close(), connection.quit()]);
   process.exit(0);
 };

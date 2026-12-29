@@ -8,6 +8,8 @@ export const QUEUES = {
   providerActions: "provider-actions",
   send: "send",
   timers: "timers",
+  /** Reads calendar invitations found by sync into meetings. */
+  calendar: "calendar",
   maintenance: "maintenance",
 } as const;
 
