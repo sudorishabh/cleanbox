@@ -133,6 +133,49 @@ export interface OutgoingMime {
   reply?: { providerThreadId: string; inReplyTo?: string; references: string[] };
 }
 
+/** The mailbox owner's answer to an invitation. */
+export type InvitationRsvp = "accepted" | "tentative" | "declined" | "needs_action";
+
+export interface InvitationDetails {
+  title: string;
+  start: Date;
+  end: Date;
+  allDay: boolean;
+  location?: string;
+  joinUrl?: string;
+  organizer: Address;
+  attendees: Address[];
+}
+
+/** A calendar invitation carried by a message (Gmail: its .ics part; Outlook: an eventMessage). */
+export type Invitation =
+  | ({
+      kind: "request";
+      /** The iCalendar UID every copy of the event shares. */
+      icalUid: string;
+      rsvp: InvitationRsvp;
+      /** The event on the owner's calendar, when the provider put it there. */
+      providerEventId?: string;
+    } & InvitationDetails)
+  | {
+      kind: "cancel";
+      icalUid?: string;
+      /** Missing when the provider removed the event with the cancellation. */
+      details?: InvitationDetails;
+    };
+
+/** An event to put on the owner's calendar. */
+export interface NewEvent {
+  title: string;
+  start: Date;
+  /** Exclusive; for an all-day event, midnight UTC after the last day. */
+  end: Date;
+  allDay: boolean;
+  location?: string;
+  /** When set and that event is already on the calendar, it's returned instead of a copy. */
+  icalUid?: string;
+}
+
 export interface SentMessage {
   providerMessageId: string;
   providerThreadId: string;
@@ -181,6 +224,21 @@ export interface MailProvider {
   createDraft(ctx: ProviderContext, mail: OutgoingMime): Promise<{ providerDraftId: string }>;
   /** Throws ProviderError("not-found") if the user deleted the draft. */
   sendDraft(ctx: ProviderContext, providerDraftId: string): Promise<SentMessage>;
+
+  // Calendar (M7). Calls the grant doesn't allow throw "forbidden", never "auth-revoked".
+  /** The invitation in a message, or null when it carries none (or only a reply to one). */
+  getInvitation(ctx: ProviderContext, providerMessageId: string, owner: string): Promise<Invitation | null>;
+  /**
+   * Answers an invitation as `owner`, telling the organizer. Throws "not-found" when the
+   * event isn't on the owner's calendar.
+   */
+  rsvp(
+    ctx: ProviderContext,
+    p: { icalUid: string; providerEventId?: string; owner: string },
+    value: Exclude<InvitationRsvp, "needs_action">,
+  ): Promise<void>;
+  /** Puts an event on the owner's primary calendar, without inviting anyone. */
+  addEvent(ctx: ProviderContext, event: NewEvent): Promise<{ providerEventId: string }>;
 }
 
 export type ProviderErrorCode =
@@ -189,7 +247,9 @@ export type ProviderErrorCode =
   | "not-found"
   | "cursor-expired"
   | "invalid-request"
-  | "transient";
+  | "transient"
+  /** A calendar call the grant doesn't allow (scope unticked, API off). Mail access is unaffected. */
+  | "forbidden";
 
 /** Every adapter throws only this, so retry and reconnect logic lives in one place. */
 export class ProviderError extends Error {

@@ -223,6 +223,87 @@ describe.each(adapters)("$name adapter contract", (adapter) => {
     });
   });
 
+  describe("calendar", () => {
+    const priya = { name: "Priya Shah", email: "priya.shah@acme.com" };
+    const start = new Date("2026-12-30T10:00:00Z");
+    const end = new Date("2026-12-30T10:30:00Z");
+    const inviteToSync = (options: { method?: "REQUEST" | "CANCEL"; asAttachment?: boolean } = {}) =>
+      model.invite(
+        { thread: "t-sync", subject: "Design sync", from: priya, text: "Invitation", invite: { uid: "uid-sync", method: "REQUEST", asAttachment: options.asAttachment } },
+        { start, end, allDay: false, location: "Room 4", organizer: priya, attendees: [priya, OWNER] },
+        "uid-sync",
+        options.method,
+      );
+
+    it("reads an invitation, the owner's answer and the event it put on the calendar", async () => {
+      const m = inviteToSync();
+      expect(await provider.getInvitation(ctx, m.id, OWNER.email)).toEqual({
+        kind: "request",
+        icalUid: "uid-sync",
+        rsvp: "needs_action",
+        providerEventId: model.eventByUid("uid-sync")!.id,
+        title: "Design sync",
+        start,
+        end,
+        allDay: false,
+        location: "Room 4",
+        organizer: priya,
+        attendees: [priya, { name: OWNER.name, email: OWNER.email }],
+      });
+      expect((await provider.getThread(ctx, "t-sync"))[0]).toMatchObject({ hasCalendarPart: true });
+    });
+
+    it("reads an invitation sent as an invite.ics attachment", async () => {
+      const m = inviteToSync({ asAttachment: true });
+      expect(await provider.getInvitation(ctx, m.id, OWNER.email)).toMatchObject({ kind: "request", icalUid: "uid-sync", start, end });
+    });
+
+    it("reads a cancellation, and nothing from a message without an invitation", async () => {
+      inviteToSync();
+      const cancel = inviteToSync({ method: "CANCEL" });
+      expect(await provider.getInvitation(ctx, cancel.id, OWNER.email)).toMatchObject({
+        kind: "cancel",
+        icalUid: "uid-sync",
+        details: { title: "Design sync", start, end },
+      });
+      expect(await provider.getInvitation(ctx, seeded.reply.id, OWNER.email)).toBeNull();
+    });
+
+    it("answers accept, maybe and decline, and tells the organizer each time", async () => {
+      const invitation = await provider.getInvitation(ctx, inviteToSync().id, OWNER.email);
+      if (invitation?.kind !== "request") throw new Error("expected an invitation");
+      const event = model.eventByUid("uid-sync")!;
+      for (const value of ["accepted", "tentative", "declined"] as const) {
+        await provider.rsvp(ctx, { icalUid: invitation.icalUid, providerEventId: invitation.providerEventId, owner: OWNER.email }, value);
+        expect(event.response).toBe(value);
+      }
+      expect(event.responsesSent).toBe(3);
+      expect(event.attendees).toHaveLength(2);
+    });
+
+    it("says not-found when the invitation is no longer on the calendar", async () => {
+      const invitation = await provider.getInvitation(ctx, inviteToSync().id, OWNER.email);
+      if (invitation?.kind !== "request") throw new Error("expected an invitation");
+      model.events.delete(invitation.providerEventId!);
+      await expect(
+        provider.rsvp(ctx, { icalUid: "uid-sync", providerEventId: invitation.providerEventId, owner: OWNER.email }, "accepted"),
+      ).rejects.toMatchObject({ code: "not-found" });
+    });
+
+    it("adds timed and all-day events to the owner's calendar", async () => {
+      const timed = await provider.addEvent(ctx, { title: "Budget review", start, end, allDay: false, location: "Room 2" });
+      expect(model.events.get(timed.providerEventId)).toMatchObject({ title: "Budget review", start, end, allDay: false, location: "Room 2", attendees: [] });
+      const day = new Date("2027-01-15T00:00:00Z");
+      const allDay = await provider.addEvent(ctx, { title: "Offsite", start: day, end: new Date("2027-01-16T00:00:00Z"), allDay: true });
+      expect(model.events.get(allDay.providerEventId)).toMatchObject({ allDay: true, start: day, end: new Date("2027-01-16T00:00:00Z") });
+    });
+
+    it("treats a refused calendar call as forbidden, which leaves mail connected", async () => {
+      model.failNext = { status: 403 };
+      await expect(provider.addEvent(ctx, { title: "Budget review", start, end, allDay: false })).rejects.toMatchObject({ code: "forbidden" });
+    });
+  });
+
   describe("push and failures", () => {
     it("starts push and says when it ends", async () => {
       const watch = await provider.watch(ctx, adapter.target);
