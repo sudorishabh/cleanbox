@@ -10,10 +10,12 @@ import {
   AssistError,
   briefingForUser,
   featureUser,
+  followUpNudge,
   parseSearchForUser,
   purgeBriefings,
   rewriteForUser,
   syncPage,
+  setFollowUp,
   threadDraftReply,
   threadSmartReplies,
   threadSummary,
@@ -33,6 +35,7 @@ const ANSWERS: Record<string, unknown> = {
   smart_replies: { replies: ["Thursday works.", "Could we do Friday?", "Who else is joining?"] },
   draft: { text: "Hi Priya,\n\nThursday at 3pm works.\n\nAlex" },
   rewrite: { text: "Thursday works for me." },
+  nudge: { text: "Hi Priya,\n\nAny news on the review time?\n\nAlex" },
   search: {
     statuses: ["needs_reply"],
     types: [],
@@ -204,6 +207,18 @@ describe.skipIf(!url)("on-demand AI features (integration)", () => {
     await threadDraftReply(deps, userId, id("t1"), "concise");
     expect(await threadDraftReply(deps, userId, id("t1"), "concise")).toBe("Hi Priya,\n\nThursday at 3pm works.\n\nAlex");
     expect(requests.filter((r) => r.feature === "draft").map((r) => r.model)).toEqual(["gpt-6.1-sol", "gpt-6.1-sol"]);
+  });
+
+  it("drafts a nudge for an open follow-up with the strong model, and only for its owner", async () => {
+    const m1 = meta({ providerThreadId: "t1", from: priya, sentAt: hoursAgo(30) });
+    const m2 = mine({ providerThreadId: "t1", to: [priya], sentAt: hoursAgo(26) });
+    const { deps, requests, id } = await setup({ t1: [m1, m2] }, { [m1.providerMessageId]: LONG, [m2.providerMessageId]: "Here are the numbers." });
+    const { row } = (await setFollowUp(db(), userId, id("t1"), 1, hoursAgo(26)))!;
+
+    expect(await followUpNudge(deps, userId, row.id, "friendly")).toBe("Hi Priya,\n\nAny news on the review time?\n\nAlex");
+    expect(requests.map((r) => [r.feature, r.model])).toEqual([["nudge", "gpt-6.1-sol"]]);
+    const [other] = await db().insert(schema.users).values({ email: "sam@example.com", emailVerified: true }).returning();
+    await expect(followUpNudge(deps, other!.id, row.id, "friendly")).rejects.toMatchObject({ code: "not_found" });
   });
 
   it("stops at the daily limit without calling the model", async () => {

@@ -37,6 +37,7 @@ export {
   BRIEFING_MAX_ITEMS,
   buildBriefingFacts,
   buildThreadBlock,
+  draftNudge,
   draftReply,
   greetingFor,
   localDateTime,
@@ -55,4 +56,4 @@ export {
   type RewriteMode,
   type SearchContext,
 } from "./features/features";
-export { SUMMARY_PROMPT } from "./features/prompts";
+export { NUDGE_PROMPT, SUMMARY_PROMPT } from "./features/prompts";

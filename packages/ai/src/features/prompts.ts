@@ -52,6 +52,20 @@ Write as the user, in the tone the request gives:
 
 Return JSON: {"text": "..."}.`;
 
+export const NUDGE_PROMPT = `You draft a short, polite follow-up email for the user. The user wrote last in the
+email thread and the person named in the request hasn't replied.
+
+${UNTRUSTED}
+
+Write as the user, in the tone the request gives (concise, friendly or formal):
+- Two to four sentences. Remind them briefly what the user asked or sent, and ask for an update.
+- Never guilt the reader, never invent facts, deadlines or attachments, and never repeat the
+  whole earlier message.
+- Start with a greeting using the person's first name, and end with the user's first name.
+  No subject line. Plain text with blank lines between paragraphs.
+
+Return JSON: {"text": "..."}.`;
+
 export const REWRITE_PROMPT = `You edit a piece of email text the user wrote, in the mode the request gives:
   rewrite   clearer and better organized, same meaning and length
   shorten   about half as long, keeping every fact, request and date

@@ -3,6 +3,7 @@ import type { LlmProvider, StructuredRequest, StructuredResult } from "../provid
 import {
   buildBriefingFacts,
   buildThreadBlock,
+  draftNudge,
   draftReply,
   greetingFor,
   localDateTime,
@@ -13,7 +14,7 @@ import {
   worthSummarizing,
   writeBriefing,
 } from "./features";
-import { DRAFT_REPLY_PROMPT, REWRITE_PROMPT, SEARCH_PROMPT, SUMMARY_PROMPT } from "./prompts";
+import { DRAFT_REPLY_PROMPT, NUDGE_PROMPT, REWRITE_PROMPT, SEARCH_PROMPT, SUMMARY_PROMPT } from "./prompts";
 
 const usage = { inputTokens: 1200, cachedTokens: 0, outputTokens: 150, reasoningTokens: 60 };
 
@@ -106,6 +107,18 @@ describe("suggestReplies and draftReply", () => {
     expect(result).toMatchObject({ ok: true, output: "Hi Priya,\n\nThanks.\n\nAlex" });
     expect(requests[0]).toMatchObject({ feature: "draft", model: "gpt-6.1-sol", instructions: DRAFT_REPLY_PROMPT });
     expect(requests[0]!.input[1]).toContain("Fifth.");
+    expect(requests[0]!.input[1]).not.toContain("Fourth.");
+  });
+});
+
+describe("draftNudge", () => {
+  it("drafts a follow-up with the strong model, naming who hasn't replied", async () => {
+    const { provider, requests } = fake({ text: "Hi Priya,\n\nAny update on the deck?\n\nAlex" });
+    const result = await draftNudge(provider, strong, user, thread, { tone: "friendly", waitingOn: "Priya Shah" });
+    expect(result).toMatchObject({ ok: true, output: "Hi Priya,\n\nAny update on the deck?\n\nAlex" });
+    expect(requests[0]).toMatchObject({ feature: "nudge", model: "gpt-6.1-sol", instructions: NUDGE_PROMPT });
+    expect(requests[0]!.input[0]).toContain("Tone: friendly");
+    expect(requests[0]!.input[0]).toContain("Waiting on: Priya Shah");
     expect(requests[0]!.input[1]).not.toContain("Fourth.");
   });
 });

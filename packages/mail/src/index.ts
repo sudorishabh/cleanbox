@@ -108,6 +108,7 @@ export {
   ASSIST_CACHE_TTL_SECONDS,
   briefingForUser,
   featureUser,
+  followUpNudge,
   parseSearchForUser,
   purgeBriefings,
   rewriteForUser,
