@@ -152,6 +152,7 @@ export function toMeeting(row: MeetingRow): Meeting {
     attendees: row.attendees,
     rsvp: row.rsvp as InvitationRsvp,
     addedToCalendar: row.addedToCalendar,
+    invitation: row.source === "ical",
     ...(row.previousStartAt ? { previousStart: row.previousStartAt.toISOString() } : {}),
   };
 }

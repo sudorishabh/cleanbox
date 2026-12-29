@@ -239,6 +239,11 @@ export interface Meeting {
   attendees: Person[];
   rsvp: Rsvp;
   addedToCalendar: boolean;
+  /**
+   * True when read from a calendar invitation, which can be answered; false when the AI
+   * found it in the text. Sample data leaves it out and is treated as an invitation.
+   */
+  invitation?: boolean;
   /** For reschedules: the original start time. */
   previousStart?: ISODateString;
 }

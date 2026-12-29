@@ -199,6 +199,7 @@ describe.skipIf(!url)("meetings from invitations (integration)", () => {
         attendees: [priya, { name: ME, email: ME }],
         rsvp: "needs_action",
         addedToCalendar: true,
+        invitation: true,
       },
     ]);
     expect(await listMeetings(db(), userId, { from: end })).toEqual([]);

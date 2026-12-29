@@ -131,7 +131,7 @@ describe.skipIf(!hasServices)("meetings (integration)", () => {
     const row = await meeting({ location: "Room 4" });
     const all = await get("/v1/meetings");
     expect(all.statusCode).toBe(200);
-    expect(all.json()).toEqual([expect.objectContaining({ id: row.id, threadId, accountId: mailboxId, title: "Design sync", location: "Room 4" })]);
+    expect(all.json()).toEqual([expect.objectContaining({ id: row.id, threadId, accountId: mailboxId, title: "Design sync", location: "Room 4", invitation: true })]);
     expect((await get(`/v1/meetings?from=${end.toISOString()}`)).json()).toEqual([]);
     expect((await get("/v1/meetings?from=tomorrow")).statusCode).toBe(400);
     expect((await t.app.inject({ method: "GET", url: "/v1/meetings" })).statusCode).toBe(401);
