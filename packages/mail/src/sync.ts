@@ -5,6 +5,7 @@ import type { KeyRing } from "@clearbox/shared/crypto";
 import { and, eq, inArray } from "drizzle-orm";
 import type { Redis } from "ioredis";
 import { publishEvent } from "./events";
+import { followUpDaysFor } from "./follow-ups";
 import { pendingAmong } from "./pending";
 import { saveThread, type SaveContext } from "./store";
 import { mailboxContext, type MailboxRow } from "./tokens";
@@ -57,12 +58,6 @@ export type SyncPageResult =
   | { stopped: "missing" | "disconnected" };
 
 export const SYNC_FAILED_MESSAGE = "Syncing stopped because of an error. Try Sync now.";
-
-async function followUpDaysFor(db: Database, userId: string): Promise<number> {
-  const [row] = await db.select({ data: schema.settings.data }).from(schema.settings).where(eq(schema.settings.userId, userId));
-  const days = row?.data?.defaultFollowUpDays;
-  return typeof days === "number" && days > 0 ? days : 3;
-}
 
 /** The days a first sync or a resync reads: the user's setting, else the server default. */
 export async function syncWindowDays(db: Database, userId: string, fallback: number): Promise<number> {

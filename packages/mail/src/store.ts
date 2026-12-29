@@ -5,6 +5,7 @@ import { encryptField, fieldAad, type KeyRing } from "@clearbox/shared/crypto";
 import { and, eq, notInArray } from "drizzle-orm";
 import { v7 as uuidv7 } from "uuid";
 import { classifyThread, isFromMe, type AiVerdict, type UserState } from "./classify";
+import { resolveIfAnswered } from "./follow-ups";
 
 export interface SaveContext {
   db: Database;
@@ -156,6 +157,10 @@ export async function saveThread(
         ),
       );
 
+    // A reply from someone else ends the wait a follow-up was set for.
+    const lastReply = [...sorted].reverse().find((m) => !isFromMe(m, mailbox.email));
+    const followUp = existing ? await resolveIfAnswered(tx, threadId, lastReply?.sentAt ?? null, now) : undefined;
+
     const previous = await classificationOf(tx, existing);
     const user = userStateOf(existing, previous);
     const clearDoneOverride = reopened && user.statusOverride?.status === "done";
@@ -165,6 +170,7 @@ export async function saveThread(
       messages: sorted,
       mailboxEmail: mailbox.email,
       followUpDays: ctx.followUpDays,
+      followUpDueAt: followUp?.dueAt ?? null,
       now,
       user: reopened ? { ...user, doneAt: null, statusOverride: clearDoneOverride ? null : user.statusOverride } : user,
       ai: kept && verdictOf(kept),
@@ -182,6 +188,7 @@ export async function saveThread(
       source: c.source,
       model: kept?.model ?? null,
       classifiedMessageId: lastMessageRowId,
+      nextCheckAt: c.nextCheckAt,
       ...(clearDoneOverride ? { statusOverride: null, statusOverrideAt: null } : {}),
       updatedAt: now,
     };

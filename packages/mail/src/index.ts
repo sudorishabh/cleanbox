@@ -82,6 +82,17 @@ export {
 } from "./send";
 export { notify, type NotificationKind } from "./notifications";
 export {
+  cancelFollowUp,
+  DEFAULT_FOLLOW_UP_DAYS,
+  followUpDaysFor,
+  listFollowUps,
+  openFollowUps,
+  setFollowUp,
+  toFollowUp,
+  type FollowUpRow,
+} from "./follow-ups";
+export { fireDueTimers, recheckThreads, statusInputOf, type TimerResult } from "./timers";
+export {
   GRAPH_LIFECYCLE_PATH,
   GRAPH_WEBHOOK_PATH,
   graphNotificationMailbox,

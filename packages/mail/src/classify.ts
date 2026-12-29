@@ -1,5 +1,6 @@
 import {
   detectStatus,
+  nextStatusChangeAt,
   type ActionStatus,
   type EmailType,
   type PriorityLevel,
@@ -44,6 +45,8 @@ export interface Classification {
   unsure: boolean;
   /** Signals proved the type (spam, a list, an invitation, a receipt), so no AI call is needed. */
   signalDecided: boolean;
+  /** When the status changes by itself (a snooze ends, a follow-up falls due), or null. */
+  nextCheckAt: Date | null;
 }
 
 const RECEIPT_SUBJECT =
@@ -130,6 +133,8 @@ export function classifyThread(input: {
   messages: ProviderMessageMeta[];
   mailboxEmail: string;
   followUpDays: number;
+  /** When the thread's open follow-up (one the user asked for) falls due. */
+  followUpDueAt?: Date | null;
   now: Date;
   user: UserState;
   ai?: AiVerdict;
@@ -142,7 +147,7 @@ export function classifyThread(input: {
   const type = user.lockedType ? user.lockedType.type : ai ? ai.type : (signal?.type ?? null);
   const expect = ai ? { value: ai.responseExpectation, reason: "" } : expectation(last, type, mailboxEmail);
 
-  const status = detectStatus({
+  const statusInput = {
     inInbox: messages.some((m) => m.inInbox),
     doneAt: user.doneAt,
     providerSpam: messages.some((m) => m.isSpam),
@@ -152,8 +157,10 @@ export function classifyThread(input: {
     lastMessageAt: last.sentAt,
     responseExpectation: expect.value,
     followUpDays: input.followUpDays,
+    followUpDueAt: input.followUpDueAt ?? null,
     userStatusOverride: user.statusOverride,
-  });
+  };
+  const status = detectStatus(statusInput);
 
   const unread = messages.some((m) => !m.isRead);
   const p = ai?.priority ?? priority(status, type, last, unread);
@@ -175,6 +182,7 @@ export function classifyThread(input: {
     source: user.lockedType ? "user" : ai ? "ai" : "signal",
     unsure: !user.lockedType && (ai?.unsure ?? false),
     signalDecided: signal !== null,
+    nextCheckAt: nextStatusChangeAt(statusInput),
   };
 }
 
