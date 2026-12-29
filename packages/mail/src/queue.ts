@@ -4,6 +4,7 @@ import { Queue } from "bullmq";
 import type { Redis } from "ioredis";
 import type { ActionJob } from "./actions";
 import type { ClassifyJob } from "./ai";
+import type { ExportJob } from "./export";
 import type { InvitationJob } from "./meetings";
 import type { SendJob } from "./send";
 import type { SyncJob } from "./sync";
@@ -17,6 +18,8 @@ export const CLASSIFY_JOB = "classify-thread";
 export const CLASSIFY_ATTEMPTS = 5;
 export const INVITATION_JOB = "read-invitation";
 export const INVITATION_ATTEMPTS = 6;
+export const EXPORT_JOB = "build-export";
+export const EXPORT_ATTEMPTS = 3;
 
 /** Enqueues sync pages. Payloads hold ids, times and a page token: never content or tokens. */
 export interface SyncQueue {
@@ -170,6 +173,27 @@ export function createInvitationQueue(connection: Redis): InvitationQueue {
           },
         })),
       );
+    },
+    close: () => queue.close(),
+  };
+}
+
+/** Data exports to build. Payloads are ids only. */
+export interface ExportQueue {
+  enqueue(job: ExportJob): Promise<void>;
+  close(): Promise<void>;
+}
+
+export function createExportQueue(connection: Redis): ExportQueue {
+  const queue = new Queue<ExportJob>(QUEUES.export, { connection });
+  return {
+    async enqueue(job) {
+      await queue.add(EXPORT_JOB, job, {
+        attempts: EXPORT_ATTEMPTS,
+        backoff: { type: "exponential", delay: 5000 },
+        removeOnComplete: 100,
+        removeOnFail: 100,
+      });
     },
     close: () => queue.close(),
   };

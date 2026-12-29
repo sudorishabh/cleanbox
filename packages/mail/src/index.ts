@@ -51,11 +51,14 @@ export {
   ACTION_JOB,
   CLASSIFY_ATTEMPTS,
   CLASSIFY_JOB,
+  EXPORT_ATTEMPTS,
+  EXPORT_JOB,
   INVITATION_ATTEMPTS,
   INVITATION_JOB,
   classifyBackoff,
   createActionQueue,
   createClassifyQueue,
+  createExportQueue,
   createInvitationQueue,
   createSendQueue,
   createSyncQueue,
@@ -67,6 +70,7 @@ export {
   syncBackoff,
   type ActionQueue,
   type ClassifyQueue,
+  type ExportQueue,
   type InvitationQueue,
   type SendQueue,
   type SyncQueue,
@@ -136,3 +140,17 @@ export {
 } from "./assist";
 export { validZone } from "./zone";
 export { forgetUser, type UserIds } from "./forget";
+export {
+  buildExport,
+  EXPORT_FORMAT,
+  EXPORT_TTL_SECONDS,
+  exportKey,
+  exportState,
+  failExportJob,
+  runExportJob,
+  startExport,
+  takeExport,
+  type ExportJob,
+  type ExportState,
+  type UserExport,
+} from "./export";

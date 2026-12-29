@@ -278,6 +278,17 @@ interface StoredBriefing {
 
 const briefingAad = (userId: string, day: string) => fieldAad("briefings", `${userId}:${day}`, "content");
 
+/** A stored briefing's text, or null when its key was retired. */
+export function openBriefing(keys: KeyRing, row: typeof schema.briefings.$inferSelect): DailyBriefing | null {
+  const stored = row.content as unknown as StoredBriefing;
+  try {
+    const text = decryptField(keys, { keyVersion: stored.v, value: Buffer.from(stored.c, "base64") }, briefingAad(row.userId, row.forDate));
+    return JSON.parse(text) as DailyBriefing;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Today's briefing in the user's time zone: read from the database, or written now from
  * metadata Clearbox already has (counts, top threads' subjects and reasons, today's meetings)
@@ -291,15 +302,9 @@ export async function briefingForUser(deps: AssistDeps, userId: string): Promise
     .select()
     .from(schema.briefings)
     .where(and(eq(schema.briefings.userId, userId), eq(schema.briefings.forDate, day)));
-  if (row) {
-    const stored = row.content as unknown as StoredBriefing;
-    try {
-      const text = decryptField(deps.contentKeys, { keyVersion: stored.v, value: Buffer.from(stored.c, "base64") }, briefingAad(userId, day));
-      return JSON.parse(text) as DailyBriefing;
-    } catch {
-      // A retired key: write it again below.
-    }
-  }
+  // A briefing sealed with a retired key is written again below.
+  const stored = row && openBriefing(deps.contentKeys, row);
+  if (stored) return stored;
 
   await underLimit(deps, userId, now);
   const facts = await briefingFacts(deps, userId, user, now, day);

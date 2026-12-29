@@ -10,6 +10,8 @@ export const QUEUES = {
   timers: "timers",
   /** Reads calendar invitations found by sync into meetings. */
   calendar: "calendar",
+  /** Builds a user's data export. */
+  export: "export",
   maintenance: "maintenance",
 } as const;
 
