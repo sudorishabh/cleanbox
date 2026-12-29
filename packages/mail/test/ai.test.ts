@@ -1,5 +1,6 @@
 import { loadAiConfig, type AiConfig, type LlmProvider, type StructuredRequest, type StructuredResult } from "@clearbox/ai";
 import { createDb, schema } from "@clearbox/db";
+import { openActionItem, openMeeting, openReason } from "@clearbox/db/sealed";
 import { resetTestDatabase } from "@clearbox/db/testing";
 import type { ClassificationWire } from "@clearbox/shared";
 import { parseKeyRing } from "@clearbox/shared/crypto";
@@ -124,8 +125,11 @@ describe.skipIf(!url)("AI classification (integration)", () => {
 
   const sync = (deps: ClassifyDeps) =>
     syncPage(deps, { mailboxId, kind: "initial", since: hoursAgo(24 * 30).toISOString(), processed: 0 } satisfies SyncJob);
-  const classification = async (threadId: string) =>
-    (await db().select().from(schema.classifications).where(eq(schema.classifications.threadId, threadId)))[0]!;
+  /** Stored rows with their sealed text opened, as the app reads them. */
+  const classification = async (threadId: string) => {
+    const [c] = await db().select().from(schema.classifications).where(eq(schema.classifications.threadId, threadId));
+    return { ...c!, reason: openReason(contentKeys, c!) };
+  };
   const job = (threadId: string) => ({ threadId, mailboxId, userId });
 
   it("queues only threads signals couldn't sort", async () => {
@@ -177,9 +181,13 @@ describe.skipIf(!url)("AI classification (integration)", () => {
       priorityScore: 65,
       priorityReasons: ["Due within 2 days", "Asks for a decision"],
     });
-    const items = await db().select().from(schema.actionItems).where(eq(schema.actionItems.threadId, threadId));
+    const items = (await db().select().from(schema.actionItems).where(eq(schema.actionItems.threadId, threadId))).map((a) => ({
+      ...a,
+      text: openActionItem(contentKeys, a),
+    }));
     expect(items).toMatchObject([{ text: "Confirm the new review time", source: "ai", done: false }]);
     expect(items[0]!.dueAt).toEqual(new Date("2026-12-29T09:00:00Z"));
+    expect(Buffer.concat([c.reasonEnc, items[0]!.textEnc]).toString("latin1")).not.toMatch(/Priya asks|Confirm the new/);
 
     const [usage] = await db().select().from(schema.aiUsage);
     expect(usage).toMatchObject({ userId, day: "2026-12-28", feature: "classify", model: "gpt-6-luna", requests: 1, inputTokens: 1000, cachedTokens: 400, outputTokens: 250, reasoningTokens: 150, latencyMsTotal: 900 });
@@ -337,7 +345,9 @@ describe.skipIf(!url)("AI classification (integration)", () => {
     const { deps, queued } = setup({ t1: [meta({ providerThreadId: "t1" })] }, {}, llm);
     await sync(deps);
     await runClassifyJob(deps, job(queued[0]!));
-    const rows = await db().select().from(schema.meetings).where(and(eq(schema.meetings.threadId, queued[0]!), eq(schema.meetings.source, "ai")));
+    const rows = (
+      await db().select().from(schema.meetings).where(and(eq(schema.meetings.threadId, queued[0]!), eq(schema.meetings.source, "ai")))
+    ).map((m) => ({ ...m, ...openMeeting(contentKeys, m) }));
     expect(rows).toMatchObject([
       { kind: "meeting", change: "reschedule", title: "Q3 review", joinUrl: "https://meet.example/abc", rsvp: "needs_action", organizer: { email: "priya@acme.com" } },
     ]);

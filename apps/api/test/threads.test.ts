@@ -1,4 +1,5 @@
 import { schema } from "@clearbox/db";
+import { sealActionItem } from "@clearbox/db/sealed";
 import { saveThread, tokenColumns } from "@clearbox/mail";
 import { ProviderError, type MailProvider, type ProviderMessageMeta } from "@clearbox/providers";
 import type { Thread } from "@clearbox/shared";
@@ -246,9 +247,17 @@ describe.skipIf(!hasServices)("threads (integration)", () => {
   it("serves the classifier's action items and doubt, and lets items be checked off", async () => {
     const id = await save("t1", [meta()]);
     await t.db.update(schema.classifications).set({ unsure: true, confidence: 0.45 }).where(eq(schema.classifications.threadId, id));
+    const itemId = uuidv7();
     const [item] = await t.db
       .insert(schema.actionItems)
-      .values({ userId, threadId: id, text: "Confirm the new time", dueAt: new Date("2027-01-04T10:00:00Z"), source: "ai" })
+      .values({
+        id: itemId,
+        userId,
+        threadId: id,
+        ...sealActionItem(t.config.contentKeys, itemId, "Confirm the new time"),
+        dueAt: new Date("2027-01-04T10:00:00Z"),
+        source: "ai",
+      })
       .returning();
 
     const thread = (await get(`/v1/threads/${id}`)).json() as Thread;

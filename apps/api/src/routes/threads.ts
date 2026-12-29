@@ -1,5 +1,6 @@
 import { schema } from "@clearbox/db";
 import { getBodies, mailboxContext, markDisconnected, recheckThreads, type ActionQueue, type MailboxRow } from "@clearbox/mail";
+import { sealReason } from "@clearbox/db/sealed";
 import { ProviderError } from "@clearbox/providers";
 import { ACTION_STATUSES, EMAIL_TYPES, PRIORITY_LEVELS } from "@clearbox/shared";
 import { and, eq, inArray, ne } from "drizzle-orm";
@@ -166,7 +167,7 @@ export async function threadRoutes(app: FastifyInstance, opts: { providers: Mail
       // The user decided, so the classifier's doubt no longer applies.
       await db
         .update(schema.classifications)
-        .set({ unsure: false, confidence: 1, source: "user", reason: "You chose this category." })
+        .set({ unsure: false, confidence: 1, source: "user", ...sealReason(config.contentKeys, id, "You chose this category.") })
         .where(eq(schema.classifications.threadId, id));
     }
     await recheckThreads(db, [id], new Date());

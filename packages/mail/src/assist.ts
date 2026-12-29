@@ -18,6 +18,7 @@ import {
   type RewriteMode,
 } from "@clearbox/ai";
 import { schema, type Database } from "@clearbox/db";
+import { openMeeting, openReason } from "@clearbox/db/sealed";
 import { zonedDayStart, type DailyBriefing, type NamedRef, type ReplyTone, type ThreadFilter } from "@clearbox/shared";
 import { decryptField, encryptField, fieldAad, type KeyRing } from "@clearbox/shared/crypto";
 import { and, asc, desc, eq, gte, inArray, lt, ne, sql } from "drizzle-orm";
@@ -333,7 +334,7 @@ async function briefingFacts(deps: AssistDeps, userId: string, user: FeatureUser
     .where(inbox);
 
   const top = await deps.db
-    .select({ thread: t, status: c.status, priority: c.priorityLevel, reason: c.reason })
+    .select({ thread: t, status: c.status, priority: c.priorityLevel, reason: { threadId: c.threadId, reasonEnc: c.reasonEnc, contentKeyVersion: c.contentKeyVersion } })
     .from(t)
     .innerJoin(c, eq(c.threadId, t.id))
     .where(and(inbox, inArray(c.status, ["needs_reply", "follow_up_due", "waiting"])))
@@ -366,9 +367,12 @@ async function briefingFacts(deps: AssistDeps, userId: string, user: FeatureUser
       priority: r.priority,
       from: senders.get(r.thread.id) ?? "",
       subject: subjectOf(deps.contentKeys, r.thread),
-      reason: r.reason,
+      reason: openReason(deps.contentKeys, r.reason),
     })),
-    meetings: meetings.map((m) => ({ title: m.title, start: m.startAt, end: m.endAt, allDay: m.allDay, location: m.location })),
+    meetings: meetings.map((m) => {
+      const { title, location } = openMeeting(deps.contentKeys, m);
+      return { title, start: m.startAt, end: m.endAt, allDay: m.allDay, location };
+    }),
   };
 }
 

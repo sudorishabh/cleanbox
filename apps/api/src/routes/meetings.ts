@@ -41,7 +41,7 @@ export async function meetingRoutes(app: FastifyInstance, opts: { providers: Mai
 
   app.get("/meetings", { preHandler: requireSession }, async (request) => {
     const { from, to } = RangeQuery.parse(request.query);
-    return listMeetings(db, request.session!.userId, {
+    return listMeetings(deps, request.session!.userId, {
       from: from ? new Date(from) : undefined,
       to: to ? new Date(to) : undefined,
     });

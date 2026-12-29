@@ -9,6 +9,7 @@ import {
   type LlmProvider,
 } from "@clearbox/ai";
 import { schema, type Database } from "@clearbox/db";
+import { sealActionItem, sealMeeting, sealReason } from "@clearbox/db/sealed";
 import {
   detectStatus,
   nextStatusChangeAt,
@@ -19,6 +20,7 @@ import {
 import { decryptField, fieldAad, type KeyRing } from "@clearbox/shared/crypto";
 import { and, asc, desc, eq, gte, sql } from "drizzle-orm";
 import type { Redis } from "ioredis";
+import { v7 as uuidv7 } from "uuid";
 import { getBodies } from "./bodies";
 import { adjustPriority } from "./classify";
 import { publishEvent } from "./events";
@@ -181,12 +183,19 @@ async function lastMessageId(tx: Tx | Database, threadId: string): Promise<strin
  * until a new message (an answer was billed); without it, the next sync of the thread
  * tries again, so a capped day or an outage heals on its own.
  */
-async function markUnsure(db: Database, threadId: string, reason: string, model: string | null, messageId?: string) {
+async function markUnsure(
+  db: Database,
+  keys: KeyRing,
+  threadId: string,
+  reason: string,
+  model: string | null,
+  messageId?: string,
+) {
   await db
     .update(schema.classifications)
     .set({
       unsure: true,
-      reason,
+      ...sealReason(keys, threadId, reason),
       ...(model ? { model, classifiedMessageId: messageId, source: "ai" as const } : {}),
       updatedAt: new Date(),
     })
@@ -237,7 +246,8 @@ async function applyAnswer(
         responseExpectation: out.response_expectation,
         ...(c.userLockedPriority ? {} : { priorityLevel: priority.level, priorityScore: priority.score, priorityReasons: priority.reasons }),
         confidence: c.userLockedType ? 1 : out.confidence,
-        reason: c.userLockedType ? c.reason : out.reason,
+        // A type the user chose keeps its reason.
+        ...(c.userLockedType ? {} : sealReason(deps.contentKeys, job.threadId, out.reason)),
         unsure: !c.userLockedType && out.confidence < deps.ai.unsureThreshold,
         source: c.userLockedType ? "user" : "ai",
         model: result.call.model,
@@ -250,13 +260,17 @@ async function applyAnswer(
     await tx.delete(schema.actionItems).where(and(eq(schema.actionItems.threadId, job.threadId), eq(schema.actionItems.source, "ai")));
     if (out.action_items.length > 0) {
       await tx.insert(schema.actionItems).values(
-        out.action_items.map((a) => ({
-          userId: job.userId,
-          threadId: job.threadId,
-          text: a.text,
-          dueAt: a.due ? new Date(a.due) : null,
-          source: "ai" as const,
-        })),
+        out.action_items.map((a) => {
+          const id = uuidv7();
+          return {
+            id,
+            userId: job.userId,
+            threadId: job.threadId,
+            ...sealActionItem(deps.contentKeys, id, a.text),
+            dueAt: a.due ? new Date(a.due) : null,
+            source: "ai" as const,
+          };
+        }),
       );
     }
     await tx.delete(schema.meetings).where(and(eq(schema.meetings.threadId, job.threadId), eq(schema.meetings.source, "ai")));
@@ -272,18 +286,18 @@ async function applyAnswer(
         .from(schema.messages)
         .where(eq(schema.messages.id, answeredMessageId));
       if (last) {
+        const id = uuidv7();
         await tx.insert(schema.meetings).values({
+          id,
           userId: job.userId,
           threadId: job.threadId,
           mailboxId: job.mailboxId,
           kind: type,
           change: out.meeting.change,
-          title: out.meeting.title,
+          ...sealMeeting(deps.contentKeys, id, { title: out.meeting.title, location: out.meeting.location, joinUrl: out.meeting.join_url }),
           startAt: new Date(out.meeting.start),
           endAt: new Date(out.meeting.end),
           allDay: out.meeting.all_day,
-          location: out.meeting.location,
-          joinUrl: out.meeting.join_url,
           organizer: { name: last.fromName ?? last.fromEmail, email: last.fromEmail },
           attendees: [...last.toRecipients, ...last.ccRecipients],
           rsvp: "needs_action",
@@ -331,7 +345,7 @@ async function classifyOnce(deps: ClassifyDeps, job: ClassifyJob): Promise<Class
 
   const limit = deps.ai.dailyTokenLimitPerUser;
   if (limit !== undefined && (await tokensUsedToday(deps.db, job.userId, now)) >= limit) {
-    await markUnsure(deps.db, thread.id, LIMIT_REASON, null);
+    await markUnsure(deps.db, deps.contentKeys, thread.id, LIMIT_REASON, null);
     return "limit";
   }
 
@@ -389,7 +403,7 @@ async function classifyOnce(deps: ClassifyDeps, job: ClassifyJob): Promise<Class
   } else if ((await lastMessageId(deps.db, thread.id)) !== last.id) {
     outcome = "stale";
   } else {
-    await markUnsure(deps.db, thread.id, UNSURE_REASON, result.call.model, last.id);
+    await markUnsure(deps.db, deps.contentKeys, thread.id, UNSURE_REASON, result.call.model, last.id);
     outcome = "unsure";
   }
   if (outcome !== "stale") {
@@ -399,8 +413,8 @@ async function classifyOnce(deps: ClassifyDeps, job: ClassifyJob): Promise<Class
 }
 
 /** After the last retry (an outage, or a key OpenAI refused): Unsure until the thread changes. */
-export async function failClassifyJob(deps: Pick<ClassifyDeps, "db" | "redis">, job: ClassifyJob) {
-  await markUnsure(deps.db, job.threadId, UNSURE_REASON, null);
+export async function failClassifyJob(deps: Pick<ClassifyDeps, "db" | "redis" | "contentKeys">, job: ClassifyJob) {
+  await markUnsure(deps.db, deps.contentKeys, job.threadId, UNSURE_REASON, null);
   await publishEvent(deps.redis, job.userId, { type: "threads.changed", threadIds: [job.threadId], removedIds: [] });
 }
 
