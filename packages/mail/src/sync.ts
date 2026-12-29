@@ -28,7 +28,7 @@ export interface SyncDeps {
    * Queues AI classification for threads signals couldn't sort. `backfill` marks a first
    * sync or resync, which waits behind new mail. Absent when AI is off.
    */
-  classify?: (threadIds: string[], options: { backfill: boolean }) => Promise<void>;
+  classify?: (threadIds: string[], options: { backfill: boolean; mailboxId: string; userId: string }) => Promise<void>;
 }
 
 /**
@@ -142,7 +142,9 @@ async function readThreads(
   if (deps.redis && threadIds.length + removedIds.length > 0) {
     await publishEvent(deps.redis, mailbox.userId, { type: "threads.changed", threadIds, removedIds });
   }
-  if (deps.classify && toClassify.length > 0) await deps.classify(toClassify, { backfill });
+  if (deps.classify && toClassify.length > 0) {
+    await deps.classify(toClassify, { backfill, mailboxId: mailbox.id, userId: mailbox.userId });
+  }
   return { threadIds };
 }
 

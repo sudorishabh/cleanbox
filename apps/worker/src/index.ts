@@ -1,20 +1,29 @@
+import { createOpenAiProvider } from "@clearbox/ai";
 import { createDb } from "@clearbox/db";
 import {
   ACTION_ATTEMPTS,
+  CLASSIFY_ATTEMPTS,
+  classifyBackoff,
+  countBackfill,
+  countBackfillDone,
+  createClassifyQueue,
   createSendQueue,
   createSyncQueue,
   failActionJob,
+  failClassifyJob,
   failSendJob,
   failSyncJob,
   mailboxesToPoll,
   overdueSends,
   renewWatches,
   runActionJob,
+  runClassifyJob,
   runSendJob,
   runSyncJob,
   sendBackoff,
   syncBackoff,
   type ActionJob,
+  type ClassifyJob,
   type SendJob,
   type SyncJob,
 } from "@clearbox/mail";
@@ -24,6 +33,7 @@ import { Queue, Worker } from "bullmq";
 import { Redis } from "ioredis";
 import pino from "pino";
 import { loadConfig } from "./config";
+import { createClassifyProcessor } from "./jobs/classify";
 import { pollMailboxes } from "./jobs/poll";
 import { createRetryingProcessor } from "./jobs/retrying";
 import { purgeExpiredSessions } from "./maintenance/purge-sessions";
@@ -39,6 +49,10 @@ const connection = new Redis(config.redisUrl, { maxRetriesPerRequest: null });
 const providers = config.googleMail ? { gmail: createGmailProvider(config.googleMail) } : {};
 const canReachMail = Object.keys(providers).length > 0;
 if (!canReachMail) log.warn("GOOGLE_MAIL_CLIENT_ID is not set: Gmail mailboxes won't sync");
+const classifyQueue = createClassifyQueue(connection);
+// Without OPENAI_API_KEY, rules and signals sort everything and no thread is queued for AI.
+const llm = config.ai.enabled ? createOpenAiProvider({ apiKey: config.ai.apiKey!, project: config.ai.project }) : null;
+if (!llm) log.warn("OPENAI_API_KEY is not set: mail is sorted by rules and signals only");
 const syncDeps = {
   db,
   redis: connection,
@@ -46,6 +60,14 @@ const syncDeps = {
   tokenKeys: config.tokenKeys,
   contentKeys: config.contentKeys,
   defaultSyncDays: config.initialSyncDays,
+  ...(llm
+    ? {
+        classify: async (threadIds: string[], o: { backfill: boolean; mailboxId: string; userId: string }) => {
+          await classifyQueue.enqueue(threadIds.map((threadId) => ({ threadId, mailboxId: o.mailboxId, userId: o.userId, backfill: o.backfill })));
+          if (o.backfill) await countBackfill(connection, o.mailboxId, threadIds.length);
+        },
+      }
+    : {}),
 };
 const syncQueue = createSyncQueue(connection);
 const sendQueue = createSendQueue(connection);
@@ -161,11 +183,38 @@ sendWorker.on("failed", (job, err) => {
   sends.failed(job, err).catch((e: Error) => log.error({ type: e.name }, "recording a send failure failed"));
 });
 
+// ---------- AI classification ----------
+let classifyWorker: Worker<ClassifyJob> | null = null;
+if (llm) {
+  const classifyDeps = { ...syncDeps, llm, ai: config.ai, bodyTtlSeconds: config.bodyCacheTtlSeconds };
+  const classify = createClassifyProcessor({
+    run: (data) => runClassifyJob(classifyDeps, data),
+    fail: (data) => failClassifyJob(classifyDeps, data),
+    backfillDone: (data) => countBackfillDone(connection, data.mailboxId),
+    pause: (ms) => classifyWorker!.rateLimit(ms),
+    redis: connection,
+    perUserPerMinute: config.ai.classifyMaxPerMinutePerUser,
+    attempts: CLASSIFY_ATTEMPTS,
+    log,
+  });
+  classifyWorker = new Worker<ClassifyJob>(QUEUES.classify, (job, token) => classify.process(job, token), {
+    connection,
+    concurrency: 4,
+    // AI_CLASSIFY_MAX_PER_MINUTE across every user.
+    limiter: { max: config.ai.classifyMaxPerMinute, duration: 60_000 },
+    settings: { backoffStrategy: (attemptsMade, _type, err) => classifyBackoff(attemptsMade, err) },
+  });
+  classifyWorker.on("failed", (job, err) => {
+    classify.failed(job, err).catch((e: Error) => log.error({ type: e.name }, "recording a classification failure failed"));
+  });
+}
+
 log.info(
   {
-    queues: [QUEUES.maintenance, QUEUES.sync, QUEUES.providerActions, QUEUES.send],
+    queues: [QUEUES.maintenance, QUEUES.sync, QUEUES.providerActions, QUEUES.send, ...(llm ? [QUEUES.classify] : [])],
     providers: Object.keys(providers),
     push: Boolean(config.pubsubTopic),
+    ai: llm ? { model: config.ai.fast.model, effort: config.ai.fast.effort } : false,
   },
   "worker started",
 );
@@ -173,8 +222,8 @@ log.info(
 const shutdown = async (signal: string) => {
   log.info({ signal }, "shutting down");
   // close() waits for running jobs to finish.
-  await Promise.all([maintenance.close(), syncWorker.close(), actionWorker.close(), sendWorker.close()]);
-  await Promise.all([maintenanceQueue.close(), syncQueue.close(), sendQueue.close()]);
+  await Promise.all([maintenance.close(), syncWorker.close(), actionWorker.close(), sendWorker.close(), classifyWorker?.close()]);
+  await Promise.all([maintenanceQueue.close(), syncQueue.close(), sendQueue.close(), classifyQueue.close()]);
   await Promise.allSettled([close(), connection.quit()]);
   process.exit(0);
 };
