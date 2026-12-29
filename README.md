@@ -116,6 +116,19 @@ choose Outlook. [docs/setup/microsoft.md](docs/setup/microsoft.md) has the steps
 action maps to Outlook's folders and flags. Sync, edits, Send later and the minute poll work as for
 Gmail above; push is optional and needs `PUBLIC_WEBHOOK_BASE_URL`, a public HTTPS address.
 
+### Reminders and invitations
+
+The worker checks every 30 seconds for snoozes that have ended and follow-ups that are due, so they
+fire on time after a restart. "Remind me if no reply" (in the composer, or the bell on a conversation)
+moves the conversation to Follow-up due and sends a notification when the time passes without a
+reply. A reply resolves it.
+
+Invitations in new mail are read from the calendar part (Gmail) or the event (Outlook). The meeting
+card can answer them (Accept, Maybe, Decline) and add meetings to your calendar, and a new time or a
+cancellation sends a notification. Run the RSVP test in
+[docs/setup/rsvp-test.md](docs/setup/rsvp-test.md) once, so we know the Google calendar permission is
+enough.
+
 ### Turn on AI sorting and writing
 
 Without an OpenAI key, Clearbox sorts by Gmail's spam and category labels (Outlook's Junk Email folder), list headers, invitations
