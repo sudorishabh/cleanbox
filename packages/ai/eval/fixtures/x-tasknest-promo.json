@@ -1,0 +1,35 @@
+{
+  "id": "x-tasknest-promo",
+  "source": "authored",
+  "account": "work",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "New year, new workflow: 35% off TaskNest Business",
+  "messages": [
+    {
+      "from": {
+        "name": "TaskNest",
+        "email": "offers@tasknest.app"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-12T15:00:00.000Z",
+      "fromMe": false,
+      "text": "Start 2027 organized. Upgrade to TaskNest Business for unlimited boards, guest access and automations, now 35% off the first year. Offer ends January 31.",
+      "listUnsubscribe": false,
+      "hasCalendarPart": false
+    }
+  ],
+  "expected": {
+    "type": "promotion",
+    "response_expectation": "none",
+    "status": "fyi",
+    "priority": null,
+    "action_items": [],
+    "meeting": null
+  }
+}

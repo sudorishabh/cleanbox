@@ -1,0 +1,35 @@
+{
+  "id": "w-design-digest",
+  "source": "phase1",
+  "account": "work",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Design Digest: 9 empty states we love",
+  "messages": [
+    {
+      "from": {
+        "name": "Design Digest",
+        "email": "digest@designdigest.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-09T08:00:00.000Z",
+      "fromMe": false,
+      "text": "Empty states are a chance to teach. Here are nine that do it well, plus this month's best type pairings.",
+      "listUnsubscribe": false,
+      "hasCalendarPart": false
+    }
+  ],
+  "expected": {
+    "type": "newsletter",
+    "response_expectation": "none",
+    "status": "fyi",
+    "priority": null,
+    "action_items": [],
+    "meeting": null
+  }
+}

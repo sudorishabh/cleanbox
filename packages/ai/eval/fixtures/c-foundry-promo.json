@@ -1,0 +1,35 @@
+{
+  "id": "c-foundry-promo",
+  "source": "phase1",
+  "account": "consulting",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Your next day pass is on us",
+  "messages": [
+    {
+      "from": {
+        "name": "Foundry Coworking",
+        "email": "hello@foundrycowork.com"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex@morganadvisory.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-11T15:00:00.000Z",
+      "fromMe": false,
+      "text": "Bring a client in for a free day pass this month. Use code GUESTDAY at the front desk.",
+      "listUnsubscribe": false,
+      "hasCalendarPart": false
+    }
+  ],
+  "expected": {
+    "type": "promotion",
+    "response_expectation": "none",
+    "status": "fyi",
+    "priority": null,
+    "action_items": [],
+    "meeting": null
+  }
+}

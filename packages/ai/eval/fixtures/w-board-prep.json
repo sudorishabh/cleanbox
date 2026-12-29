@@ -1,0 +1,46 @@
+{
+  "id": "w-board-prep",
+  "source": "phase1",
+  "account": "work",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Invitation: Board prep sync (Atlas metrics)",
+  "messages": [
+    {
+      "from": {
+        "name": "Rachel Kim",
+        "email": "rachel.kim@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        },
+        {
+          "name": "Priya Shah",
+          "email": "priya.shah@northwindlabs.co"
+        },
+        {
+          "name": "Sam Rivera",
+          "email": "sam.rivera@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-13T07:50:00.000Z",
+      "fromMe": false,
+      "text": "Hi all,\n\nLet's spend 45 minutes tomorrow going through the Atlas adoption numbers before the board meeting. Sam, please bring the cohort retention chart.\n\nRachel",
+      "listUnsubscribe": false,
+      "hasCalendarPart": false
+    }
+  ],
+  "expected": {
+    "type": "meeting",
+    "response_expectation": "from_me",
+    "status": "needs_reply",
+    "priority": "high",
+    "action_items": [
+      "RSVP to the board prep sync",
+      "Review Atlas adoption numbers beforehand"
+    ],
+    "meeting": null
+  }
+}

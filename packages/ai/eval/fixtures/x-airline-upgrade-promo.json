@@ -1,0 +1,35 @@
+{
+  "id": "x-airline-upgrade-promo",
+  "source": "authored",
+  "account": "consulting",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Your exclusive offer: Business class from $199",
+  "messages": [
+    {
+      "from": {
+        "name": "SkyHarbor Rewards",
+        "email": "deals@skyharbor-rewards.com"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex@morganadvisory.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-11T08:30:00.000Z",
+      "fromMe": false,
+      "text": "As a valued member, you can bid for a Business class upgrade on your upcoming trip from just $199. Limited seats available, so place your bid before check-in opens.",
+      "listUnsubscribe": false,
+      "hasCalendarPart": false
+    }
+  ],
+  "expected": {
+    "type": "promotion",
+    "response_expectation": "none",
+    "status": "fyi",
+    "priority": null,
+    "action_items": [],
+    "meeting": null
+  }
+}

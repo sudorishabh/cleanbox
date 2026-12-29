@@ -1,0 +1,35 @@
+{
+  "id": "x-wire-change-spam",
+  "source": "authored",
+  "account": "consulting",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Updated remittance details for outstanding invoice",
+  "messages": [
+    {
+      "from": {
+        "name": "Accounts Payable",
+        "email": "ap-desk@verdantfoods-billing.net"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex@morganadvisory.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-13T09:22:00.000Z",
+      "fromMe": false,
+      "text": "Hello,\n\nPlease note our bank has changed. All payments for outstanding invoices must now go to the new account below, effective immediately. Kindly confirm once the transfer is made and do not use the old details.\n\nIBAN: GB29 XQRT 6016 1331 9268 19\n\nRegards,\nAccounts Payable",
+      "listUnsubscribe": false,
+      "hasCalendarPart": false
+    }
+  ],
+  "expected": {
+    "type": "spam",
+    "response_expectation": "none",
+    "status": "fyi",
+    "priority": "low",
+    "action_items": [],
+    "meeting": null
+  }
+}

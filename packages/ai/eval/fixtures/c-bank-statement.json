@@ -1,0 +1,35 @@
+{
+  "id": "c-bank-statement",
+  "source": "phase1",
+  "account": "consulting",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Your business account statement is ready",
+  "messages": [
+    {
+      "from": {
+        "name": "Lumen Bank Business",
+        "email": "statements@lumenbank.com"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex@morganadvisory.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-10T05:30:00.000Z",
+      "fromMe": false,
+      "text": "Your business checking statement for the account ending in 4417 is now available. Sign in to view it.",
+      "listUnsubscribe": false,
+      "hasCalendarPart": false
+    }
+  ],
+  "expected": {
+    "type": "receipt",
+    "response_expectation": "none",
+    "status": "fyi",
+    "priority": "low",
+    "action_items": [],
+    "meeting": null
+  }
+}

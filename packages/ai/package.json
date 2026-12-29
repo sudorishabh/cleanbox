@@ -9,10 +9,12 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "eval": "tsx --env-file-if-exists=../../.env eval/run-cli.ts"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",
+    "tsx": "^4.23.16",
     "typescript": "^6.0.3",
     "vitest": "^5.1.2"
   },

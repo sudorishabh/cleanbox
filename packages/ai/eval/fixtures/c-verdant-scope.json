@@ -1,0 +1,61 @@
+{
+  "id": "c-verdant-scope",
+  "source": "phase1",
+  "account": "consulting",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Scope change for phase 2?",
+  "messages": [
+    {
+      "from": {
+        "name": "Sofia Marin",
+        "email": "sofia.marin@verdantfoods.com"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex@morganadvisory.co"
+        }
+      ],
+      "cc": [
+        {
+          "name": "Grace Liu",
+          "email": "grace@morganadvisory.co"
+        }
+      ],
+      "sentAt": "2027-01-12T19:20:00.000Z",
+      "fromMe": false,
+      "text": "Hi Alex,\n\nThe board liked the supply-chain findings. For phase 2 we'd like to add the two co-packer sites in Ohio. Can you tell me what that does to the timeline and fee before Thursday's steering meeting?\n\nThanks,\nSofia",
+      "listUnsubscribe": false,
+      "hasCalendarPart": false
+    },
+    {
+      "from": {
+        "name": "Sofia Marin",
+        "email": "sofia.marin@verdantfoods.com"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex@morganadvisory.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-13T08:02:00.000Z",
+      "fromMe": false,
+      "text": "Also, could you send the interview notes from the Fresno site? Our ops team asked for them.",
+      "listUnsubscribe": false,
+      "hasCalendarPart": false
+    }
+  ],
+  "expected": {
+    "type": "none",
+    "response_expectation": "from_me",
+    "status": "needs_reply",
+    "priority": "high",
+    "action_items": [
+      "Estimate timeline and fee for the Ohio sites",
+      "Send the Fresno interview notes"
+    ],
+    "meeting": null
+  }
+}

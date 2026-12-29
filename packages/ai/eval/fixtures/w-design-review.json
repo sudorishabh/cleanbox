@@ -1,0 +1,35 @@
+{
+  "id": "w-design-review",
+  "source": "phase1",
+  "account": "work",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Onboarding flow v3: feedback before Thursday's review?",
+  "messages": [
+    {
+      "from": {
+        "name": "Mei Tanaka",
+        "email": "mei.tanaka@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-13T09:05:00.000Z",
+      "fromMe": false,
+      "text": "Hey Alex,\n\nUploaded v3 of the onboarding flow. Biggest change is that account connection now happens before the tour. Any early thoughts before Thursday's review? Especially on step 2.\n\nMei",
+      "listUnsubscribe": false,
+      "hasCalendarPart": false
+    }
+  ],
+  "expected": {
+    "type": "none",
+    "response_expectation": "from_me",
+    "status": "needs_reply",
+    "priority": "medium",
+    "action_items": [],
+    "meeting": null
+  }
+}

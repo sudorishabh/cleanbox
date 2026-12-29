@@ -1,0 +1,35 @@
+{
+  "id": "c-meetwave-receipt",
+  "source": "phase1",
+  "account": "consulting",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Receipt: Meetwave Business annual plan",
+  "messages": [
+    {
+      "from": {
+        "name": "Meetwave",
+        "email": "billing@meetwave.io"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex@morganadvisory.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-13T06:45:00.000Z",
+      "fromMe": false,
+      "text": "Thanks for renewing Meetwave Business. You were charged $264.98 for 2 seats. Invoice MW-77120 attached.",
+      "listUnsubscribe": false,
+      "hasCalendarPart": false
+    }
+  ],
+  "expected": {
+    "type": "receipt",
+    "response_expectation": "none",
+    "status": "fyi",
+    "priority": "low",
+    "action_items": [],
+    "meeting": null
+  }
+}

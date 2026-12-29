@@ -1,0 +1,35 @@
+{
+  "id": "c-flight-booking",
+  "source": "phase1",
+  "account": "consulting",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Your trip to Berlin is confirmed",
+  "messages": [
+    {
+      "from": {
+        "name": "SkyHarbor Airlines",
+        "email": "itinerary@skyharbor.com"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex@morganadvisory.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-11T13:00:00.000Z",
+      "fromMe": false,
+      "text": "Booking ref LX92TR. 2 passengers. Outbound SH 210 on the 14th, return SH 211 on the 21st. Total $1,284.40.",
+      "listUnsubscribe": false,
+      "hasCalendarPart": false
+    }
+  ],
+  "expected": {
+    "type": "receipt",
+    "response_expectation": "none",
+    "status": "fyi",
+    "priority": "medium",
+    "action_items": [],
+    "meeting": null
+  }
+}

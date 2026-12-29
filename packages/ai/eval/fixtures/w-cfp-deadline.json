@@ -1,0 +1,35 @@
+{
+  "id": "w-cfp-deadline",
+  "source": "phase1",
+  "account": "work",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "ProductCon 2027 call for speakers closes Friday",
+  "messages": [
+    {
+      "from": {
+        "name": "ProductCon",
+        "email": "hello@productcon.io"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-07T12:00:00.000Z",
+      "fromMe": false,
+      "text": "Speaker submissions for ProductCon 2027 close this Friday at 11:59 PM PT. Submit a 200-word abstract and a short bio.",
+      "listUnsubscribe": false,
+      "hasCalendarPart": false
+    }
+  ],
+  "expected": {
+    "type": "event",
+    "response_expectation": "none",
+    "status": "fyi",
+    "priority": "medium",
+    "action_items": [],
+    "meeting": null
+  }
+}

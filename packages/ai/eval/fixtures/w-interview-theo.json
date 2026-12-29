@@ -1,0 +1,42 @@
+{
+  "id": "w-interview-theo",
+  "source": "phase1",
+  "account": "work",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Panel interview for Theo Laurent: can you take the product sense round?",
+  "messages": [
+    {
+      "from": {
+        "name": "Nina Patel",
+        "email": "nina.patel@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-12T16:10:00.000Z",
+      "fromMe": false,
+      "text": "Hi Alex,\n\nTheo is coming in tomorrow for the onsite panel for the Senior PM role. Could you take the product sense round, 2:00–2:45? Scorecard is attached.\n\nThanks!\nNina",
+      "listUnsubscribe": false,
+      "hasCalendarPart": false
+    }
+  ],
+  "expected": {
+    "type": "meeting",
+    "response_expectation": "from_me",
+    "status": "needs_reply",
+    "priority": "medium",
+    "action_items": [
+      "Confirm the 2:00 slot",
+      "Read Theo's CV and the scorecard"
+    ],
+    "meeting": {
+      "start": "2027-01-13T14:00:00Z",
+      "end": "2027-01-13T14:45:00Z",
+      "change": "invite"
+    }
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "id": "c-guild-promo",
+  "source": "phase1",
+  "account": "consulting",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Bring a colleague free this month",
+  "messages": [
+    {
+      "from": {
+        "name": "Product Guild",
+        "email": "events@productguild.org"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex@morganadvisory.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-10T12:00:00.000Z",
+      "fromMe": false,
+      "text": "Members can bring a colleague to any Product Guild meetup free all month. Just register them with your member code.",
+      "listUnsubscribe": false,
+      "hasCalendarPart": false
+    }
+  ],
+  "expected": {
+    "type": "promotion",
+    "response_expectation": "none",
+    "status": "fyi",
+    "priority": null,
+    "action_items": [],
+    "meeting": null
+  }
+}

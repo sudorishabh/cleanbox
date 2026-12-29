@@ -1,0 +1,58 @@
+{
+  "id": "w-roadmap-deck",
+  "source": "phase1",
+  "account": "work",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Q3 roadmap deck: need your input by Thursday",
+  "messages": [
+    {
+      "from": {
+        "name": "Priya Shah",
+        "email": "priya.shah@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-12T17:42:00.000Z",
+      "fromMe": false,
+      "text": "Hi Alex,\n\nI'm pulling together the Q3 roadmap deck for the leadership offsite. Could you fill in the Atlas section (slides 6–9) with the milestones and the two open risks we talked about?\n\nI need it by Thursday noon so I can do a dry run with Rachel.\n\nThanks,\nPriya",
+      "listUnsubscribe": false,
+      "hasCalendarPart": false
+    },
+    {
+      "from": {
+        "name": "Priya Shah",
+        "email": "priya.shah@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-13T08:15:00.000Z",
+      "fromMe": false,
+      "text": "Quick add: please include the revised launch date for Atlas Phase 2. Rachel will ask about it.",
+      "listUnsubscribe": false,
+      "hasCalendarPart": false
+    }
+  ],
+  "expected": {
+    "type": "task",
+    "response_expectation": "from_me",
+    "status": "needs_reply",
+    "priority": "high",
+    "action_items": [
+      "Fill in Atlas milestones on slides 6–9",
+      "Add the two open risks",
+      "Include the revised Phase 2 launch date",
+      "Send back by Thursday noon"
+    ],
+    "meeting": null
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "id": "w-maintenance",
+  "source": "phase1",
+  "account": "work",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Planned VPN maintenance Saturday 2–4 AM",
+  "messages": [
+    {
+      "from": {
+        "name": "IT Helpdesk",
+        "email": "helpdesk@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-12T12:00:00.000Z",
+      "fromMe": false,
+      "text": "The corporate VPN will be unavailable on Saturday between 2:00 and 4:00 AM for scheduled maintenance.",
+      "listUnsubscribe": false,
+      "hasCalendarPart": false
+    }
+  ],
+  "expected": {
+    "type": "none",
+    "response_expectation": "none",
+    "status": "fyi",
+    "priority": "low",
+    "action_items": [],
+    "meeting": null
+  }
+}

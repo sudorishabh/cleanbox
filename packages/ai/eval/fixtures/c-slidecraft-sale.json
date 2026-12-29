@@ -1,0 +1,35 @@
+{
+  "id": "c-slidecraft-sale",
+  "source": "phase1",
+  "account": "consulting",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "40% off SlideCraft Pro annual plans: 48 hours only",
+  "messages": [
+    {
+      "from": {
+        "name": "SlideCraft Pro",
+        "email": "offers@slidecraft.app"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex@morganadvisory.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-13T09:00:00.000Z",
+      "fromMe": false,
+      "text": "Brand templates, AI layouts and unlimited exports, 40% off annual plans. Ends Sunday at midnight.",
+      "listUnsubscribe": false,
+      "hasCalendarPart": false
+    }
+  ],
+  "expected": {
+    "type": "promotion",
+    "response_expectation": "none",
+    "status": "fyi",
+    "priority": null,
+    "action_items": [],
+    "meeting": null
+  }
+}

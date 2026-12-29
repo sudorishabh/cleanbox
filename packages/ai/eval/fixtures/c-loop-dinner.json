@@ -1,0 +1,39 @@
+{
+  "id": "c-loop-dinner",
+  "source": "phase1",
+  "account": "consulting",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Dinner tomorrow to talk renewal?",
+  "messages": [
+    {
+      "from": {
+        "name": "Ben Adeyemi",
+        "email": "ben@looplogistics.io"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex@morganadvisory.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-13T10:14:00.000Z",
+      "fromMe": false,
+      "text": "Alex, I can get us a table at Osteria Lupa tomorrow at 7:30. I'd like to talk about extending the engagement into Q2. Does that work?",
+      "listUnsubscribe": false,
+      "hasCalendarPart": false
+    }
+  ],
+  "expected": {
+    "type": "meeting",
+    "response_expectation": "from_me",
+    "status": "needs_reply",
+    "priority": "medium",
+    "action_items": [],
+    "meeting": {
+      "start": "2027-01-14T19:30:00Z",
+      "end": null,
+      "change": "invite"
+    }
+  }
+}

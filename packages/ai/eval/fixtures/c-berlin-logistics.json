@@ -1,0 +1,89 @@
+{
+  "id": "c-berlin-logistics",
+  "source": "phase1",
+  "account": "consulting",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Berlin: workshop venue and logistics",
+  "messages": [
+    {
+      "from": {
+        "name": "Grace Liu",
+        "email": "grace@morganadvisory.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex@morganadvisory.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-10T20:00:00.000Z",
+      "fromMe": false,
+      "text": "Found two venues for the workshop: one in Mitte with a big whiteboard wall, one in Kreuzberg near the client's office. Thoughts?",
+      "listUnsubscribe": false,
+      "hasCalendarPart": false
+    },
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex@morganadvisory.co"
+      },
+      "to": [
+        {
+          "name": "Grace Liu",
+          "email": "grace@morganadvisory.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-10T20:30:00.000Z",
+      "fromMe": true,
+      "text": "Mitte. The whiteboard wall sold me, and it's 10 minutes by train.",
+      "listUnsubscribe": false,
+      "hasCalendarPart": false
+    },
+    {
+      "from": {
+        "name": "Grace Liu",
+        "email": "grace@morganadvisory.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex@morganadvisory.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-11T08:10:00.000Z",
+      "fromMe": false,
+      "text": "Same. It's €640/day, cancellable until a week before.",
+      "listUnsubscribe": false,
+      "hasCalendarPart": false
+    },
+    {
+      "from": {
+        "name": "Grace Liu",
+        "email": "grace@morganadvisory.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex@morganadvisory.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-11T08:12:00.000Z",
+      "fromMe": false,
+      "text": "Booked it. Confirmation attached.",
+      "listUnsubscribe": false,
+      "hasCalendarPart": false
+    }
+  ],
+  "expected": {
+    "type": "none",
+    "response_expectation": "none",
+    "status": "fyi",
+    "priority": "medium",
+    "action_items": [],
+    "meeting": null
+  }
+}

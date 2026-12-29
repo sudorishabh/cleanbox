@@ -1,0 +1,37 @@
+{
+  "id": "c-podcast-invite",
+  "source": "phase1",
+  "account": "consulting",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Guest invite: The Operator Hour podcast",
+  "messages": [
+    {
+      "from": {
+        "name": "Mark Ellison",
+        "email": "mark@operatorhour.fm"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex@morganadvisory.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-10T20:00:00.000Z",
+      "fromMe": false,
+      "text": "Hi Alex,\n\nI loved your piece on fixing broken handoffs between ops and product. Would you join The Operator Hour for a 45-minute episode? We record remotely; pick any slot on the booking page by the end of the month.\n\nMark",
+      "listUnsubscribe": false,
+      "hasCalendarPart": false
+    }
+  ],
+  "expected": {
+    "type": "event",
+    "response_expectation": "from_me",
+    "status": "needs_reply",
+    "priority": "medium",
+    "action_items": [
+      "Book a recording slot on the podcast's booking page"
+    ],
+    "meeting": null
+  }
+}
