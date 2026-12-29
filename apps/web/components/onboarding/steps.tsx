@@ -5,6 +5,7 @@ import { CalendarClock, Check, CircleCheck, Eye, Loader2, Lock, PenLine, Send } 
 import { ProviderMark } from "@/components/common/account-dot";
 import { AiBadge } from "@/components/common/ai";
 import { StatusChip, TypeChip } from "@/components/common/category-chip";
+import { EmailUseDisclosure } from "@/components/common/email-use";
 import { AccountColorPicker } from "@/components/settings/accounts-settings";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -182,6 +183,7 @@ export function PermissionStep({
         <Lock aria-hidden className="mt-0.5 size-3.5 shrink-0" />
         Your email is never sold or used to train AI models.
       </p>
+      <EmailUseDisclosure />
       {error && (
         <p role="alert" className="mt-4 rounded-md bg-destructive/5 px-3 py-2 text-sm text-destructive">
           {error}

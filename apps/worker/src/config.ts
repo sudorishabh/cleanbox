@@ -30,6 +30,9 @@ const EnvSchema = z.object({
   INITIAL_SYNC_DAYS: z.coerce.number().int().min(1).max(365).default(90),
   SEND_LATER_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(10).default(5),
   BODY_CACHE_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(900),
+  /** Bearer token for the worker's metrics page. Without it no port is opened. */
+  METRICS_TOKEN: optional.refine((v) => v === undefined || v.length >= 32, "METRICS_TOKEN must be at least 32 characters"),
+  METRICS_PORT: z.coerce.number().int().min(1).max(65535).default(9464),
 });
 
 export interface WorkerConfig {
@@ -48,6 +51,8 @@ export interface WorkerConfig {
   bodyCacheTtlSeconds: number;
   /** OpenAI settings; classification runs only when `ai.enabled`. */
   ai: AiConfig;
+  /** The metrics page, served only with a token. */
+  metrics?: { token: string; port: number };
 }
 
 /** Names invalid variables without echoing their values. */
@@ -78,5 +83,6 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): WorkerConfi
     sendLaterMaxAttempts: e.SEND_LATER_MAX_ATTEMPTS,
     bodyCacheTtlSeconds: e.BODY_CACHE_TTL_SECONDS,
     ai: loadAiConfig(source),
+    metrics: e.METRICS_TOKEN ? { token: e.METRICS_TOKEN, port: e.METRICS_PORT } : undefined,
   };
 }

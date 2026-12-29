@@ -501,8 +501,10 @@ All endpoints are under `/v1`, take and return JSON, and validate with schemas f
 | POST 🔒✍️ | `/auth/:method/link` | Returns `{url}` for the provider. The shared callback adds the identity to the signed-in account and redirects to Settings (§2, "Account linking"). |
 | POST 🔒✍️ | `/auth/logout` | |
 | GET 🔒 | `/me` | `{user, identities: [{method, email}], csrfToken}` |
-| DELETE 🔒✍️ | `/me` | Revokes every mailbox token, deletes all data, writes an audit entry |
-| POST 🔒✍️ | `/me/export` | Starts an export job and writes an audit entry. `GET /me/export/:id` downloads it once. |
+| DELETE 🔒✍️ | `/me` | Body `{confirm: true}`. Revokes every mailbox token, deletes all data and the user's Redis keys, writes an audit entry |
+| POST 🔒✍️ | `/me/export` | Starts an export job and writes an audit entry. Returns `{id, state: "pending"}`. |
+| GET 🔒 | `/me/export/:id` | `{id, state}`: `pending`, `ready` or `failed` (M8: the download moved to `/file`) |
+| GET 🔒 | `/me/export/:id/file` | The JSON file, once. 409 while pending, 404 once taken or expired. |
 
 ### Mailboxes (`AccountService`)
 
@@ -1043,7 +1045,7 @@ Click-by-click guides go in `docs/setup/` when each milestone needs them. This i
 | 5 | **Domain with DNS**, verified in Google Search Console, hosting the homepage and privacy policy | OAuth redirect URIs, webhooks, consent-screen links | M2 (webhooks) | Domain registration fee |
 | 6 | **Tunnel** for local webhooks: ngrok or Cloudflare Tunnel | Gmail Pub/Sub push and Graph notifications reaching your machine | M2 | Free tiers are enough for development |
 | 7 | **Hosting**: app, API, worker, Postgres, Redis and a secret manager | Production | Decided at M2 | Paid |
-| 8 | Error tracking | Production errors | M8 | Ask before choosing |
+| 8 | Error tracking | Production errors | M8 | Decided in M8: none. Errors go to the structured logs, and counts to `/metrics`. |
 
 ---
 
@@ -1128,7 +1130,7 @@ The report ends with a recommendation: keep `gpt-6-luna` for summaries or move t
 
 ## 11. Privacy policy draft
 
-Draft only: **have it reviewed by a lawyer before publishing.** It will live at `/privacy` and at `docs/privacy-policy.md`. Items in [brackets] are filled in at launch.
+Draft only: **have it reviewed by a lawyer before publishing.** Items in [brackets] are filled in at launch. Since M8 the live text is `apps/web/app/privacy/page.tsx`, served at `/privacy`. It adds export, account deletion and the newly encrypted AI results to the draft below, and it is the version to review.
 
 > **Clearbox privacy policy** · Last updated [date]
 >
@@ -1316,6 +1318,27 @@ Decisions made while building M2, within the plan above:
 - **The RSVP test is yours to run** (§9, decision 2): docs/setup/rsvp-test.md. The contract suite checks both adapters against fakes; only a real invitation shows whether `calendar.events.owned` is enough.
 - **Meeting titles are stored as plain text,** as in the confirmed schema (§2). They come from invitations now, not only from the model. M8's checklist should decide whether to encrypt them like subjects.
 
+### Milestone 8 notes
+
+- **More fields are encrypted.** Meeting titles, locations and join links, action item text, and classification reasons can quote mail. They are now sealed with the content key, like subjects (`packages/db/src/sealed.ts`, with AAD `table:row:column`). The change is expand and contract. Migration 0005 adds the encrypted columns. `pnpm db:migrate` then encrypts existing rows before migrating (`seal-legacy.ts`); it needs `CONTENT_ENCRYPTION_KEYS` and stops without it. Migration 0006 refuses to run while a row is still plain, then drops the plain columns.
+- **Delete account** (`DELETE /me` with `{confirm: true}`):
+  - Each mailbox is revoked as on disconnect: push is stopped, then the grant is revoked, best effort.
+  - The user is deleted (cascade), and `forgetUser` scans `cb:*` once for keys naming any of the user's ids.
+  - The audit entry keeps an HMAC reference only.
+  - In Settings, you type "delete" to confirm.
+- **Export is a worker job, and the download got its own route.** The design had `GET /me/export/:id` download the file. Now it reports the state, and `GET /me/export/:id/file` downloads it, so the page can poll without taking the file.
+  - The worker builds decrypted JSON (`clearbox-export-1`), gzips it, and encrypts it with the content key under AAD `exports:user:id:file`. It is kept in Redis for an hour at most, and deleted on download.
+  - It includes the account, identities, mailboxes (no tokens or cursors), threads and messages with subjects and previews, every AI result, corrections, follow-ups, notifications, scheduled sends, usage, briefings, categories, rules and settings.
+- **Error tracking stays in-house** (your choice). Errors go to the structured logs, which keep the type, code and stack frames but never the message. The API serves `/metrics` (requests by route pattern, method and status class, latency and process health). The worker serves the same on `METRICS_PORT` (job outcomes and durations, queue depth). Both are off without a `METRICS_TOKEN` of 32 or more characters and need it as a Bearer token. The worker binds to 127.0.0.1 outside production.
+- **Log redaction is shared and covers the top level.** Pino's `*.key` paths only match one level down, so a top-level `subject` would have slipped through. `packages/shared/src/log.ts` now lists each key at both levels for the API and the worker, and both have tests.
+- **The web app sends a CSP** and the usual hardening headers (`next.config.ts`):
+  - `'self'` plus the API origin, no frames, no plugins, no other hosts.
+  - Scripts keep `'unsafe-inline'`, because Next.js bootstraps with inline scripts and a nonce would make every page render per request. The risk is low, because mail is only ever rendered as text.
+  - A Playwright test walks the app and fails on any CSP violation.
+- **Privacy is visible in the app.** The policy is at `/privacy` and linked from sign-in. A short "How Clearbox uses your email" panel sits in the onboarding permission step (collapsed) and in Settings.
+- **The load test** (`pnpm --filter @clearbox/api load-test`, report in `docs/load-test.md`) syncs 50,000 fake emails and times the inbox, counts and export. Every inbox call stays under 100 ms at p95. A real first sync is bound by Gmail's quota, not by Clearbox.
+- **The launch checklist and verification drafts** are `docs/security-checklist.md` and `docs/verification/` (scope reasons, demo video, security answers). The Gmail calendar scope is the one item not frozen: it waits on the RSVP test.
+
 ---
 
 ## 14. Milestones (as briefed; one branch each, merged when CI passes)
@@ -1344,4 +1367,5 @@ Decisions made while building M2, within the plan above:
 | Webhooks | `PUBLIC_WEBHOOK_BASE_URL` (the tunnel URL locally, the API domain in production) |
 | AI | `OPENAI_API_KEY`, `OPENAI_PROJECT_ID`, `AI_MODEL_FAST` (`gpt-6-luna`), `AI_EFFORT_FAST` (`low`), `AI_MODEL_SEARCH` (`gpt-6-luna`), `AI_EFFORT_SEARCH` (`none`), `AI_MODEL_STRONG` (`gpt-6.1-sol`), `AI_EFFORT_STRONG` (`low`), `AI_PRICES_JSON`, `AI_UNSURE_THRESHOLD` (`0.6`), `AI_DAILY_TOKEN_LIMIT_PER_USER`, `AI_CLASSIFY_MAX_PER_MINUTE`, `AI_CLASSIFY_MAX_PER_MINUTE_PER_USER` |
 | Sync and privacy | `INITIAL_SYNC_DAYS` (`90`), `BODY_CACHE_TTL_SECONDS` (`900`), `SEND_LATER_MAX_ATTEMPTS` (`5`) |
+| Metrics (M8) | `METRICS_TOKEN` (32+ characters; `/metrics` is off without it), `METRICS_PORT` (worker, `9464`) |
 | Web | `NEXT_PUBLIC_USE_MOCK`, `NEXT_PUBLIC_API_URL` |

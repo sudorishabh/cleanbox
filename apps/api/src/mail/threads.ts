@@ -1,4 +1,5 @@
 import { schema, type Database } from "@clearbox/db";
+import { openActionItem } from "@clearbox/db/sealed";
 import {
   ACTION_STATUSES,
   EMAIL_TYPES,
@@ -243,7 +244,7 @@ export class ThreadReader {
       insights: {
         actionItems: actionItems.map((a) => ({
           id: a.id,
-          text: a.text,
+          text: openActionItem(this.contentKeys, a),
           done: a.done,
           ...(a.dueAt ? { dueAt: a.dueAt.toISOString() } : {}),
         })),

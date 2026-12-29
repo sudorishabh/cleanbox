@@ -1,3 +1,4 @@
+import { LOG_REDACT_PATHS } from "@clearbox/shared";
 import type { FastifyServerOptions } from "fastify";
 
 /**
@@ -27,21 +28,7 @@ export function loggerOptions(level: string, pretty: boolean): FastifyServerOpti
     },
     // A second line of defence if someone logs an object by hand.
     redact: {
-      paths: [
-        "*.authorization",
-        "*.cookie",
-        "*.password",
-        "*.token",
-        "*.accessToken",
-        "*.refreshToken",
-        "*.access_token",
-        "*.refresh_token",
-        "*.id_token",
-        "*.subject",
-        "*.preview",
-        "*.body",
-        "*.email",
-      ],
+      paths: LOG_REDACT_PATHS,
       censor: "[redacted]",
     },
   };

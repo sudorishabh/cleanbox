@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { CircleAlert } from "lucide-react";
 import { Wordmark } from "@/components/shell/logo";
@@ -73,7 +74,11 @@ export function SignInView() {
           </div>
 
           <p className="mt-8 text-xs text-muted-foreground">
-            By continuing you agree to how {APP_NAME} handles your data, described in the privacy policy.
+            By continuing you agree to how {APP_NAME} handles your data, described in the{" "}
+            <Link href="/privacy" className="underline underline-offset-4 hover:text-foreground">
+              privacy policy
+            </Link>
+            .
           </p>
         </div>
       </main>

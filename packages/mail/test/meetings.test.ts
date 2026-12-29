@@ -1,4 +1,5 @@
 import { createDb, schema } from "@clearbox/db";
+import { openMeeting, sealMeeting } from "@clearbox/db/sealed";
 import { resetTestDatabase } from "@clearbox/db/testing";
 import { parseKeyRing } from "@clearbox/shared/crypto";
 import { ProviderError, type Invitation } from "@clearbox/providers";
@@ -80,7 +81,8 @@ describe.skipIf(!url)("meetings from invitations (integration)", () => {
     invitations: (_threadId: string, ids: string[]) => invitationMessages.push(ids),
   });
   const deps = (provider: ReturnType<typeof fakeProvider>["provider"]) => ({ db: db(), redis, providers: { gmail: provider }, tokenKeys, contentKeys });
-  const meetings = () => db().select().from(schema.meetings);
+  /** Stored meetings with their sealed text opened. */
+  const meetings = async () => (await db().select().from(schema.meetings)).map((m) => ({ ...m, ...openMeeting(contentKeys, m) }));
   const notifications = async () => (await db().select().from(schema.notifications)).map((n) => n.kind);
 
   it("hands new, recent invitations from others to the calendar queue, once", async () => {
@@ -96,13 +98,15 @@ describe.skipIf(!url)("meetings from invitations (integration)", () => {
   it("keeps an invitation's meeting, follows a new time, and a cancellation, telling the user once each", async () => {
     const threadId = (await saveThread(saveCtx(), "t1", [meta({ providerMessageId: "inv", hasCalendarPart: true })]))!;
     // What the model read from the text gives way to the invitation.
+    const aiId = "0194a0c0-0000-7000-8000-0000000000a1";
     await db().insert(schema.meetings).values({
+      id: aiId,
       userId,
       threadId,
       mailboxId,
       kind: "meeting",
       change: "invite",
-      title: "Sync (from text)",
+      ...sealMeeting(contentKeys, aiId, { title: "Sync (from text)", location: null, joinUrl: null }),
       startAt: start,
       endAt: end,
       allDay: false,
@@ -133,6 +137,9 @@ describe.skipIf(!url)("meetings from invitations (integration)", () => {
       }),
     ]);
     expect(await notifications()).toEqual([]);
+    // Only ciphertext is stored.
+    const [stored] = await db().select().from(schema.meetings);
+    expect(Buffer.concat([stored!.titleEnc, stored!.locationEnc!]).toString("latin1")).not.toMatch(/Design sync|Room 4/);
 
     const later = new Date(start.getTime() + 3_600_000);
     fake.state.invitations.set("inv", request({ start: later, end: new Date(later.getTime() + 1_800_000) }));
@@ -183,7 +190,7 @@ describe.skipIf(!url)("meetings from invitations (integration)", () => {
   it("lists meetings in a range, earliest first, in the web app's shape", async () => {
     const fake = fakeProvider({});
     const row = await invited(fake);
-    expect(await listMeetings(db(), userId)).toEqual([
+    expect(await listMeetings({ db: db(), contentKeys }, userId)).toEqual([
       {
         id: row.id,
         threadId: row.threadId,
@@ -202,9 +209,9 @@ describe.skipIf(!url)("meetings from invitations (integration)", () => {
         invitation: true,
       },
     ]);
-    expect(await listMeetings(db(), userId, { from: end })).toEqual([]);
-    expect(await listMeetings(db(), userId, { to: start })).toEqual([]);
-    expect(await listMeetings(db(), userId, { from: start, to: end })).toHaveLength(1);
+    expect(await listMeetings({ db: db(), contentKeys }, userId, { from: end })).toEqual([]);
+    expect(await listMeetings({ db: db(), contentKeys }, userId, { to: start })).toEqual([]);
+    expect(await listMeetings({ db: db(), contentKeys }, userId, { from: start, to: end })).toHaveLength(1);
   });
 
   it("answers an invitation at the provider and keeps the answer", async () => {

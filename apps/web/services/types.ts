@@ -140,6 +140,17 @@ export type ConnectReturn = "/onboarding" | "/settings";
  */
 export type ConnectResult = { kind: "connected"; account: Account } | { kind: "redirect"; url: string };
 
+/** The user's own data: download it, or delete the account. */
+export interface DataService {
+  /** Starts building an export; resolves to its id. */
+  startExport(): Promise<ID>;
+  exportState(id: ID): Promise<"pending" | "ready" | "failed">;
+  /** Opening this downloads the export, once. */
+  exportFileUrl(id: ID): string;
+  /** Revokes every mailbox and deletes everything. The session ends with it. */
+  deleteAccount(): Promise<void>;
+}
+
 export interface AccountService {
   list(): Promise<Account[]>;
   connect(provider: Provider, returnTo?: ConnectReturn): Promise<ConnectResult>;

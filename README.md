@@ -14,7 +14,7 @@ One inbox for Gmail and Outlook, sorted by what needs you. See
 | `packages/shared` | Code shared across apps: domain types, status rules and the encryption helpers. |
 | `packages/providers` | Mail provider adapters for Gmail and Outlook, held to one contract test suite. Metadata on sync, bodies on demand. |
 | `packages/mail` | Sync: token refresh, encrypted thread storage, signal-based sorting and the body cache. |
-| `packages/ai` | The only code that talks to OpenAI. For now, the guard that allows only unstored Responses API calls. |
+| `packages/ai` | The only code that talks to OpenAI: prompts, schemas, and the guard that allows only unstored Responses API calls. |
 
 ## Run it locally
 
@@ -29,6 +29,10 @@ pnpm dev              # web on :3000, API on :4000, worker
 ```
 
 To run only the mock demo, with no Docker or API, use `pnpm dev:web`.
+
+`pnpm db:migrate` reads `.env`. If your database was created before Milestone 8, it first encrypts
+the meeting text, action items and category reasons already stored, so `CONTENT_ENCRYPTION_KEYS`
+must be set. It stops with a message if it isn't.
 
 ### Sign in for real
 
@@ -167,6 +171,33 @@ cap, keeps data sharing off and runs the evals before you rely on them.
   compares gpt-6-luna and gpt-6.1-sol on 30 fictional threads and writes a side-by-side sheet for
   you to judge. Both make billed calls, so neither runs in CI.
 
+### Your data
+
+**Settings → Your data** has two actions:
+- **Download your data** builds a file with everything Clearbox stores about you, decrypted, and
+  downloads it once. The worker builds it, and it waits in Redis, encrypted, for an hour at most.
+- **Delete account** asks you to type "delete". It then revokes every mailbox, deletes all your
+  data and clears your cached keys.
+
+What Clearbox keeps and sends is explained at `/privacy`, and in the "How Clearbox uses your email"
+panel before you connect a mailbox.
+
+### Metrics
+
+Set `METRICS_TOKEN` (32 or more characters; `pnpm --filter @clearbox/shared gen-key` makes one) and
+restart. Then you can read two endpoints:
+- the API's request counts and latency by route, at `http://localhost:4000/metrics`;
+- the worker's job outcomes, durations and queue depth, at `http://127.0.0.1:9464/metrics`
+  (`METRICS_PORT`).
+
+Both need `Authorization: Bearer <token>`, and both return 404 when no token is set. They are in
+Prometheus format and contain no ids or mail content. Errors go to the logs, which never include
+error messages or mail content.
+
+```bash
+curl -H "Authorization: Bearer $METRICS_TOKEN" http://localhost:4000/metrics
+```
+
 ### Session secret rotation
 
 Move the current `SESSION_SECRET` to `SESSION_SECRET_PREVIOUS`, set a new `SESSION_SECRET`
@@ -182,5 +213,19 @@ TEST_DATABASE_URL=postgres://clearbox:clearbox@localhost:5432/clearbox_test pnpm
 pnpm test:e2e    # Playwright against the mock app
 ```
 
+The 50,000-email load test runs by hand, never in CI. It wipes the `_test` database it is given.
+The last results are in [docs/load-test.md](docs/load-test.md).
+
+```bash
+LOAD_DATABASE_URL=postgres://clearbox:clearbox@localhost:5432/clearbox_test pnpm --filter @clearbox/api load-test
+```
+
 Integration tests use the `clearbox_test` database (created by Docker on first start) and Redis
 database 15. They refuse to reset any database whose name doesn't end in `_test`.
+
+## Security and launch
+
+- [docs/security-checklist.md](docs/security-checklist.md): every security rule, the test that
+  backs it, and the steps left before launch.
+- [docs/verification/](docs/verification/): scope reasons, the demo video plan and draft security
+  answers for Google's and Microsoft's reviews.

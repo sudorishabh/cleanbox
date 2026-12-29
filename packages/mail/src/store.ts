@@ -1,4 +1,5 @@
 import { schema, type Database } from "@clearbox/db";
+import { openReason, sealReason } from "@clearbox/db/sealed";
 import type { ProviderMessageMeta } from "@clearbox/providers";
 import type { ActionStatus, EmailType, PriorityLevel } from "@clearbox/shared";
 import { encryptField, fieldAad, type KeyRing } from "@clearbox/shared/crypto";
@@ -187,7 +188,7 @@ export async function saveThread(
       followUpDueAt: followUp?.dueAt ?? null,
       now,
       user: reopened ? { ...user, doneAt: null, statusOverride: clearDoneOverride ? null : user.statusOverride } : user,
-      ai: kept && verdictOf(kept),
+      ai: kept && verdictOf(ctx.contentKeys, kept),
     });
     const classification = {
       status: c.status,
@@ -198,7 +199,7 @@ export async function saveThread(
       priorityScore: c.priorityScore,
       priorityReasons: c.priorityReasons,
       confidence: c.confidence,
-      reason: c.reason,
+      ...sealReason(ctx.contentKeys, threadId, c.reason),
       source: c.source,
       model: kept?.model ?? null,
       classifiedMessageId: lastMessageRowId,
@@ -221,13 +222,13 @@ export async function saveThread(
 }
 
 /** The AI's part of a stored classification, to carry over while the last message is unchanged. */
-export function verdictOf(c: ClassificationRow): AiVerdict {
+export function verdictOf(keys: KeyRing, c: ClassificationRow): AiVerdict {
   return {
     type: (c.type as EmailType | null) ?? null,
     responseExpectation: c.responseExpectation,
     priority: { level: c.priorityLevel as PriorityLevel, score: c.priorityScore, reasons: c.priorityReasons },
     confidence: c.confidence,
-    reason: c.reason,
+    reason: openReason(keys, c),
     unsure: c.unsure,
   };
 }

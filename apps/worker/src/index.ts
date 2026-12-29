@@ -8,6 +8,9 @@ import {
   countBackfillDone,
   createClassifyQueue,
   createInvitationQueue,
+  EXPORT_ATTEMPTS,
+  failExportJob,
+  runExportJob,
   createSendQueue,
   createSyncQueue,
   failActionJob,
@@ -29,6 +32,7 @@ import {
   syncBackoff,
   type ActionJob,
   type ClassifyJob,
+  type ExportJob,
   type InvitationJob,
   type SendJob,
   type SyncJob,
@@ -38,17 +42,19 @@ import { createGmailProvider, createOutlookProvider } from "@clearbox/providers"
 import { MAINTENANCE_JOBS, QUEUES, TIMER_JOBS } from "@clearbox/shared";
 import { Queue, Worker } from "bullmq";
 import { Redis } from "ioredis";
-import pino from "pino";
+import type { Server } from "node:http";
 import { loadConfig } from "./config";
+import { createLogger } from "./logger";
 import { createClassifyProcessor } from "./jobs/classify";
 import { pollMailboxes } from "./jobs/poll";
 import { createRetryingProcessor } from "./jobs/retrying";
 import { purgeExpiredSessions } from "./maintenance/purge-sessions";
+import { createWorkerMetrics } from "./metrics";
 import { createSyncProcessor } from "./sync/processor";
 
 const config = loadConfig();
 // Logs hold ids, counts, durations and error codes only (§7).
-const log = pino({ level: config.logLevel, base: { service: "worker" } });
+const log = createLogger(config.logLevel);
 const { db, close } = createDb(config.databaseUrl, { max: 10 });
 // BullMQ workers block on Redis, so they need maxRetriesPerRequest: null.
 const connection = new Redis(config.redisUrl, { maxRetriesPerRequest: null });
@@ -244,6 +250,20 @@ invitationWorker.on("failed", (job, err) => {
   invitations.failed(job, err).catch((e: Error) => log.error({ type: e.name }, "recording an invitation failure failed"));
 });
 
+// ---------- Data exports ----------
+const dataExports = createRetryingProcessor<ExportJob>({
+  name: "export",
+  run: (data) => runExportJob(syncDeps, data),
+  fail: (data) => failExportJob(connection, data),
+  ids: (data) => ({ userId: data.userId, exportId: data.exportId }),
+  attempts: EXPORT_ATTEMPTS,
+  log,
+});
+const exportWorker = new Worker<ExportJob>(QUEUES.export, (job) => dataExports.process(job), { connection, concurrency: 1 });
+exportWorker.on("failed", (job, err) => {
+  dataExports.failed(job, err).catch((e: Error) => log.error({ type: e.name }, "recording an export failure failed"));
+});
+
 // ---------- AI classification ----------
 let classifyWorker: Worker<ClassifyJob> | null = null;
 if (llm) {
@@ -270,9 +290,20 @@ if (llm) {
   });
 }
 
+// ---------- Metrics (only with METRICS_TOKEN) ----------
+const metricQueues = config.metrics ? Object.values(QUEUES).map((name) => new Queue(name, { connection })) : [];
+let metricsServer: Server | null = null;
+if (config.metrics) {
+  const m = createWorkerMetrics(metricQueues);
+  for (const w of [maintenance, timers, syncWorker, actionWorker, sendWorker, invitationWorker, exportWorker, classifyWorker]) if (w) m.track(w);
+  // A developer machine keeps the port to itself, as the API does.
+  metricsServer = await m.serve(config.metrics.port, config.metrics.token, config.env === "production" ? "0.0.0.0" : "127.0.0.1");
+}
+
 log.info(
   {
-    queues: [QUEUES.maintenance, QUEUES.timers, QUEUES.sync, QUEUES.providerActions, QUEUES.send, QUEUES.calendar, ...(llm ? [QUEUES.classify] : [])],
+    queues: [QUEUES.maintenance, QUEUES.timers, QUEUES.sync, QUEUES.providerActions, QUEUES.send, QUEUES.calendar, QUEUES.export, ...(llm ? [QUEUES.classify] : [])],
+    metrics: config.metrics ? { port: config.metrics.port } : false,
     providers: Object.keys(providers),
     push: pushOn,
     ai: llm ? { model: config.ai.fast.model, effort: config.ai.fast.effort } : false,
@@ -283,8 +314,9 @@ log.info(
 const shutdown = async (signal: string) => {
   log.info({ signal }, "shutting down");
   // close() waits for running jobs to finish.
-  await Promise.all([maintenance.close(), timers.close(), syncWorker.close(), actionWorker.close(), sendWorker.close(), invitationWorker.close(), classifyWorker?.close()]);
-  await Promise.all([maintenanceQueue.close(), timersQueue.close(), syncQueue.close(), sendQueue.close(), classifyQueue.close(), invitationQueue.close()]);
+  await Promise.all([maintenance.close(), timers.close(), syncWorker.close(), actionWorker.close(), sendWorker.close(), invitationWorker.close(), exportWorker.close(), classifyWorker?.close()]);
+  await Promise.all([maintenanceQueue.close(), timersQueue.close(), syncQueue.close(), sendQueue.close(), classifyQueue.close(), invitationQueue.close(), ...metricQueues.map((q) => q.close())]);
+  metricsServer?.close();
   await Promise.allSettled([close(), connection.quit()]);
   process.exit(0);
 };

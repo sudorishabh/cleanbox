@@ -15,7 +15,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { createdAt, id, tstz } from "./columns";
+import { bytea, createdAt, id, tstz } from "./columns";
 import { rules } from "./config";
 import { users } from "./identity";
 import { messages, threads, type Person } from "./mail";
@@ -45,7 +45,9 @@ export const classifications = pgTable(
     priorityScore: smallint("priority_score").notNull(),
     priorityReasons: text("priority_reasons").array().notNull(),
     confidence: real("confidence").notNull(),
-    reason: text("reason").notNull(),
+    /** The one-line reason, encrypted with the content key ring; AAD "classifications:<thread_id>:reason_enc". */
+    reasonEnc: bytea("reason_enc").notNull(),
+    contentKeyVersion: smallint("content_key_version").notNull(),
     source: text("source", { enum: SOURCES }).notNull(),
     ruleId: uuid("rule_id").references(() => rules.id, { onDelete: "set null" }),
     model: text("model"),
@@ -81,7 +83,9 @@ export const actionItems = pgTable(
     threadId: uuid("thread_id")
       .notNull()
       .references(() => threads.id, { onDelete: "cascade" }),
-    text: text("text").notNull(),
+    /** Encrypted with the content key ring; AAD "action_items:<id>:text_enc". */
+    textEnc: bytea("text_enc").notNull(),
+    contentKeyVersion: smallint("content_key_version").notNull(),
     dueAt: tstz("due_at"),
     done: boolean("done").notNull().default(false),
     source: text("source", { enum: ["ai", "user"] }).notNull(),
@@ -108,12 +112,14 @@ export const meetings = pgTable(
       .references(() => mailboxes.id, { onDelete: "cascade" }),
     kind: text("kind", { enum: ["meeting", "event", "deadline"] }).notNull(),
     change: text("change", { enum: ["invite", "reschedule", "cancellation", "update"] }).notNull(),
-    title: text("title").notNull(),
+    /** Title, location and join link are encrypted with the content key ring; AAD "meetings:<id>:<column>". */
+    titleEnc: bytea("title_enc").notNull(),
     startAt: tstz("start_at").notNull(),
     endAt: tstz("end_at").notNull(),
     allDay: boolean("all_day").notNull(),
-    location: text("location"),
-    joinUrl: text("join_url"),
+    locationEnc: bytea("location_enc"),
+    joinUrlEnc: bytea("join_url_enc"),
+    contentKeyVersion: smallint("content_key_version").notNull(),
     organizer: jsonb("organizer").$type<Person>().notNull(),
     attendees: jsonb("attendees").$type<Person[]>().notNull(),
     rsvp: text("rsvp").notNull(),

@@ -1,10 +1,8 @@
 import { schema } from "@clearbox/db";
 import {
   aiProgress,
-  decryptMailboxTokens,
   forgetAiProgress,
   forgetBodies,
-  mailboxContext,
   pushProviders,
   startWatch,
   syncWindowDays,
@@ -22,6 +20,7 @@ import { z } from "zod";
 import { auditUserRef } from "../auth/users";
 import { pushSettings } from "../config";
 import type { MailProviders } from "../mail/providers";
+import { revokeMailbox } from "../mail/revoke";
 import { HttpError } from "../plugins/errors";
 import { requireSession } from "../plugins/session";
 
@@ -354,22 +353,8 @@ export async function mailboxRoutes(
 
   app.delete("/mailboxes/:id", { preHandler: requireSession }, async (request, reply) => {
     const mailbox = await ownedMailbox(request);
-    const provider = opts.providers[mailbox.provider];
-    // Revoke first, so access ends even if something below fails. Best effort: it may already be revoked.
-    if (provider) {
-      if (pushOn(mailbox.provider) && mailbox.syncState !== "disconnected") {
-        try {
-          await provider.stopWatch(mailboxContext({ db, tokenKeys: config.tokenKeys, provider }, mailbox), mailbox.watchId ?? undefined);
-        } catch (error) {
-          request.log.warn({ code: error instanceof ProviderError ? error.code : "unknown", provider: mailbox.provider }, "watch stop failed");
-        }
-      }
-      try {
-        await provider.revoke(decryptMailboxTokens(config.tokenKeys, mailbox).refreshToken);
-      } catch (error) {
-        request.log.warn({ code: error instanceof ProviderError ? error.code : "unknown" }, "token revoke failed");
-      }
-    }
+    // Revoke first, so access ends even if something below fails.
+    await revokeMailbox({ db, tokenKeys: config.tokenKeys, config, providers: opts.providers, log: request.log }, mailbox);
     const messageIds = await db
       .select({ id: schema.messages.id })
       .from(schema.messages)

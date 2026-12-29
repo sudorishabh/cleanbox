@@ -1,7 +1,10 @@
 import { schema } from "@clearbox/db";
+import { openMeeting, sealMeeting } from "@clearbox/db/sealed";
 import { ProviderError, type Invitation, type InvitationDetails, type InvitationRsvp } from "@clearbox/providers";
 import type { Meeting } from "@clearbox/shared";
+import type { KeyRing } from "@clearbox/shared/crypto";
 import { and, asc, eq, gt, isNotNull, lt } from "drizzle-orm";
+import { v7 as uuidv7 } from "uuid";
 import { publishEvent } from "./events";
 import { notify } from "./notifications";
 import { loadMailbox, type SyncDeps } from "./sync";
@@ -23,14 +26,13 @@ type MeetingRow = typeof schema.meetings.$inferSelect;
 
 const person = (a: { name?: string; email: string }) => ({ name: a.name ?? a.email, email: a.email });
 
-function fields(d: InvitationDetails) {
+/** The row's columns for an invitation's details; its text is sealed with the row id. */
+function fields(keys: KeyRing, rowId: string, d: InvitationDetails) {
   return {
-    title: d.title,
+    ...sealMeeting(keys, rowId, { title: d.title, location: d.location ?? null, joinUrl: d.joinUrl ?? null }),
     startAt: d.start,
     endAt: d.end,
     allDay: d.allDay,
-    location: d.location ?? null,
-    joinUrl: d.joinUrl ?? null,
     organizer: person(d.organizer),
     attendees: d.attendees.map(person),
   };
@@ -42,7 +44,7 @@ function fields(d: InvitationDetails) {
  * The invitation's own details replace what the model read from the text.
  */
 export async function saveInvitation(
-  deps: Pick<SyncDeps, "db" | "redis">,
+  deps: Pick<SyncDeps, "db" | "redis" | "contentKeys">,
   target: { userId: string; mailboxId: string; threadId: string },
   invitation: Invitation,
 ): Promise<Exclude<InvitationRunResult, "skipped" | "none">> {
@@ -63,14 +65,16 @@ export async function saveInvitation(
         return "canceled" as const;
       }
       if (!uid || !invitation.details) return "canceled-again" as const;
+      const id = uuidv7();
       await tx.insert(schema.meetings).values({
+        id,
         ...target,
         kind: "meeting",
         change: "cancellation",
         rsvp: "needs_action",
         icalUid: uid,
         source: "ical",
-        ...fields(invitation.details),
+        ...fields(deps.contentKeys, id, invitation.details),
       });
       return "canceled-again" as const;
     }
@@ -81,8 +85,9 @@ export async function saveInvitation(
       existing.change !== "cancellation" &&
       (existing.startAt.getTime() !== invitation.start.getTime() || existing.endAt.getTime() !== invitation.end.getTime());
     const providerEventId = invitation.providerEventId ?? existing?.providerEventId ?? null;
+    const id = existing?.id ?? uuidv7();
     const values = {
-      ...fields(invitation),
+      ...fields(deps.contentKeys, id, invitation),
       kind: "meeting" as const,
       change: moved ? ("reschedule" as const) : existing && existing.change !== "cancellation" ? existing.change : ("invite" as const),
       previousStartAt: moved ? existing!.startAt : (existing?.previousStartAt ?? null),
@@ -94,7 +99,7 @@ export async function saveInvitation(
     if (existing) {
       await tx.update(schema.meetings).set(values).where(eq(schema.meetings.id, existing.id));
     } else {
-      await tx.insert(schema.meetings).values({ ...target, icalUid: invitation.icalUid, source: "ical", ...values });
+      await tx.insert(schema.meetings).values({ id, ...target, icalUid: invitation.icalUid, source: "ical", ...values });
     }
     return moved ? ("rescheduled" as const) : ("saved" as const);
   });
@@ -135,19 +140,20 @@ export async function runInvitationJob(deps: SyncDeps, job: InvitationJob): Prom
 }
 
 /** The web app's shape of a meeting. */
-export function toMeeting(row: MeetingRow): Meeting {
+export function toMeeting(keys: KeyRing, row: MeetingRow): Meeting {
+  const { title, location, joinUrl } = openMeeting(keys, row);
   return {
     id: row.id,
     threadId: row.threadId,
     accountId: row.mailboxId,
     kind: row.kind,
     change: row.change,
-    title: row.title,
+    title,
     start: row.startAt.toISOString(),
     end: row.endAt.toISOString(),
     allDay: row.allDay,
-    ...(row.location ? { location: row.location } : {}),
-    ...(row.joinUrl ? { joinUrl: row.joinUrl } : {}),
+    ...(location ? { location } : {}),
+    ...(joinUrl ? { joinUrl } : {}),
     organizer: row.organizer,
     attendees: row.attendees,
     rsvp: row.rsvp as InvitationRsvp,
@@ -161,7 +167,12 @@ export function toMeeting(row: MeetingRow): Meeting {
 export const MEETINGS_LIMIT = 500;
 
 /** The user's meetings that end after `from` and start before `to`, earliest first. */
-export async function listMeetings(db: SyncDeps["db"], userId: string, range: { from?: Date; to?: Date } = {}): Promise<Meeting[]> {
+export async function listMeetings(
+  deps: Pick<SyncDeps, "db" | "contentKeys">,
+  userId: string,
+  range: { from?: Date; to?: Date } = {},
+): Promise<Meeting[]> {
+  const { db } = deps;
   const rows = await db
     .select()
     .from(schema.meetings)
@@ -174,7 +185,7 @@ export async function listMeetings(db: SyncDeps["db"], userId: string, range: { 
     )
     .orderBy(asc(schema.meetings.startAt))
     .limit(MEETINGS_LIMIT);
-  return rows.map(toMeeting);
+  return rows.map((row) => toMeeting(deps.contentKeys, row));
 }
 
 /** Why a calendar action didn't happen. Messages are for people; none holds content. */
@@ -236,7 +247,7 @@ export async function rsvpMeeting(
   }
   const [saved] = await deps.db.update(schema.meetings).set({ rsvp: value }).where(eq(schema.meetings.id, row.id)).returning();
   await changed(deps, saved!);
-  return toMeeting(saved!);
+  return toMeeting(deps.contentKeys, saved!);
 }
 
 /**
@@ -245,16 +256,17 @@ export async function rsvpMeeting(
  */
 export async function addMeetingToCalendar(deps: SyncDeps, userId: string, meetingId: string): Promise<Meeting> {
   const { row, mailbox, provider, ctx } = await meetingWithProvider(deps, userId, meetingId);
-  if (row.addedToCalendar) return toMeeting(row);
+  if (row.addedToCalendar) return toMeeting(deps.contentKeys, row);
   if (row.change === "cancellation") throw new MeetingError("canceled", "This meeting was canceled.");
+  const text = openMeeting(deps.contentKeys, row);
   let providerEventId: string;
   try {
     ({ providerEventId } = await provider.addEvent(ctx, {
-      title: row.title,
+      title: text.title,
       start: row.startAt,
       end: row.endAt,
       allDay: row.allDay,
-      ...(row.location ? { location: row.location } : {}),
+      ...(text.location ? { location: text.location } : {}),
       ...(row.icalUid ? { icalUid: row.icalUid } : {}),
     }));
   } catch (error) {
@@ -266,5 +278,5 @@ export async function addMeetingToCalendar(deps: SyncDeps, userId: string, meeti
     .where(eq(schema.meetings.id, row.id))
     .returning();
   await changed(deps, saved!);
-  return toMeeting(saved!);
+  return toMeeting(deps.contentKeys, saved!);
 }

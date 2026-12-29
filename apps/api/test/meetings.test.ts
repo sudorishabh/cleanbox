@@ -1,4 +1,5 @@
 import { schema } from "@clearbox/db";
+import { sealMeeting } from "@clearbox/db/sealed";
 import { saveThread, tokenColumns } from "@clearbox/mail";
 import { ProviderError, type MailProvider, type NewEvent, type ProviderMessageMeta } from "@clearbox/providers";
 import { eq } from "drizzle-orm";
@@ -103,16 +104,18 @@ describe.skipIf(!hasServices)("meetings (integration)", () => {
   const headers = () => ({ cookie: session.cookie, origin: ORIGIN, "x-csrf-token": session.csrf });
   const post = (url: string, payload?: object) => t.app.inject({ method: "POST", url, payload, headers: headers() });
   const get = (url: string) => t.app.inject({ method: "GET", url, headers: { cookie: session.cookie } });
-  const meeting = async (over: Partial<typeof schema.meetings.$inferInsert> = {}) => {
+  const meeting = async ({ location, ...over }: Partial<typeof schema.meetings.$inferInsert> & { location?: string } = {}) => {
+    const id = uuidv7();
     const [row] = await t.db
       .insert(schema.meetings)
       .values({
+        id,
         userId,
         threadId,
         mailboxId,
         kind: "meeting",
         change: "invite",
-        title: "Design sync",
+        ...sealMeeting(t.config.contentKeys, id, { title: "Design sync", location: location ?? null, joinUrl: null }),
         startAt: start,
         endAt: end,
         allDay: false,

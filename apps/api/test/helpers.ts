@@ -1,7 +1,7 @@
 import { createDb } from "@clearbox/db";
 import { resetTestDatabase } from "@clearbox/db/testing";
 import { randomBytes } from "node:crypto";
-import type { ActionJob, SendJob } from "@clearbox/mail";
+import type { ActionJob, ExportJob, SendJob } from "@clearbox/mail";
 import { Redis } from "ioredis";
 import { buildApp, type AppDeps } from "../src/app";
 import type { OidcDeps } from "../src/auth/oidc";
@@ -46,13 +46,14 @@ export async function createTestApp(
   const redis = new Redis(config.redisUrl);
   await redis.flushdb();
   // Recorded instead of queued, so tests can read what would reach the worker.
-  const queued = { actions: [] as ActionJob[], sends: [] as { job: SendJob; sendAt: Date; attempts: number }[] };
+  const queued = { actions: [] as ActionJob[], sends: [] as { job: SendJob; sendAt: Date; attempts: number }[], exports: [] as ExportJob[] };
   const actionQueue = { enqueue: async (jobs: ActionJob[]) => void queued.actions.push(...jobs), close: async () => {} };
   const sendQueue = {
     schedule: async (job: SendJob, sendAt: Date, attempts: number) => void queued.sends.push({ job, sendAt, attempts }),
     close: async () => {},
   };
-  const app = await buildApp({ config, db, redis, oidc, actionQueue, sendQueue, ...extra }, { logger: false });
+  const exportQueue = { enqueue: async (job: ExportJob) => void queued.exports.push(job), close: async () => {} };
+  const app = await buildApp({ config, db, redis, oidc, actionQueue, sendQueue, exportQueue, ...extra }, { logger: false });
   return {
     app,
     config,

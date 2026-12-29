@@ -9,18 +9,29 @@ import { randomUUID } from "node:crypto";
 import type { Config } from "./config";
 import { loggerOptions } from "./logger";
 import { errorHandler } from "./plugins/errors";
+import { metrics } from "./plugins/metrics";
 import { session } from "./plugins/session";
 import { healthRoutes } from "./routes/health";
 import { meRoutes } from "./routes/me";
 import { authRoutes } from "./routes/auth";
 import { createOidcProviders, type OidcDeps } from "./auth/oidc";
-import { createActionQueue, createSendQueue, createSyncQueue, type ActionQueue, type SendQueue, type SyncQueue } from "@clearbox/mail";
+import {
+  createActionQueue,
+  createExportQueue,
+  createSendQueue,
+  createSyncQueue,
+  type ActionQueue,
+  type ExportQueue,
+  type SendQueue,
+  type SyncQueue,
+} from "@clearbox/mail";
 import { createMailProviders, type MailProviders } from "./mail/providers";
 import { mailboxRoutes } from "./routes/mailboxes";
 import { threadRoutes } from "./routes/threads";
 import { messageRoutes } from "./routes/messages";
 import { followUpRoutes } from "./routes/follow-ups";
 import { meetingRoutes } from "./routes/meetings";
+import { accountRoutes } from "./routes/account";
 import { notificationRoutes } from "./routes/notifications";
 import { eventRoutes } from "./routes/events";
 import { webhookRoutes } from "./routes/webhooks";
@@ -39,6 +50,7 @@ export interface AppDeps {
   syncQueue?: SyncQueue;
   actionQueue?: ActionQueue;
   sendQueue?: SendQueue;
+  exportQueue?: ExportQueue;
   /** Test hook: local keys in place of Google's, for signed Pub/Sub pushes. */
   pushJwks?: JWTVerifyGetKey;
   /** Test hook: a fake model. Otherwise OpenAI when OPENAI_API_KEY is set, else AI is off (null). */
@@ -87,6 +99,7 @@ export async function buildApp(deps: AppDeps, options: { logger?: boolean } = {}
     nameSpace: "rl:",
   });
   await app.register(cookie);
+  await app.register(metrics);
 
   app.addHook("onSend", async (request, reply) => {
     reply.header("x-request-id", request.id);
@@ -97,8 +110,9 @@ export async function buildApp(deps: AppDeps, options: { logger?: boolean } = {}
   const syncQueue = deps.syncQueue ?? createSyncQueue(deps.redis);
   const actionQueue = deps.actionQueue ?? createActionQueue(deps.redis);
   const sendQueue = deps.sendQueue ?? createSendQueue(deps.redis);
+  const exportQueue = deps.exportQueue ?? createExportQueue(deps.redis);
   app.addHook("onClose", async () => {
-    await Promise.all([syncQueue.close(), actionQueue.close(), sendQueue.close()]);
+    await Promise.all([syncQueue.close(), actionQueue.close(), sendQueue.close(), exportQueue.close()]);
   });
 
   await app.register(healthRoutes);
@@ -120,6 +134,7 @@ export async function buildApp(deps: AppDeps, options: { logger?: boolean } = {}
       await v1.register(notificationRoutes);
       await v1.register(followUpRoutes);
       await v1.register(meetingRoutes, { providers: mailProviders });
+      await v1.register(accountRoutes, { providers: mailProviders, exportQueue });
       await v1.register(eventRoutes);
       await v1.register(webhookRoutes, { syncQueue, providers: mailProviders, jwks: deps.pushJwks });
     },
