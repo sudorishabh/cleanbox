@@ -17,6 +17,10 @@ const EnvSchema = z.object({
   CONTENT_ENCRYPTION_ACTIVE_VERSION: z.coerce.number().int().positive(),
   GOOGLE_MAIL_CLIENT_ID: optional,
   GOOGLE_MAIL_CLIENT_SECRET: optional,
+  /** Off until set: Gmail push through Pub/Sub. The one-minute poll runs either way. */
+  GOOGLE_PUBSUB_TOPIC: optional,
+  INITIAL_SYNC_DAYS: z.coerce.number().int().min(1).max(365).default(90),
+  SEND_LATER_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(10).default(5),
 });
 
 export interface WorkerConfig {
@@ -27,6 +31,9 @@ export interface WorkerConfig {
   tokenKeys: KeyRing;
   contentKeys: KeyRing;
   googleMail?: { clientId: string; clientSecret: string };
+  pubsubTopic?: string;
+  initialSyncDays: number;
+  sendLaterMaxAttempts: number;
 }
 
 /** Names invalid variables without echoing their values. */
@@ -48,5 +55,8 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): WorkerConfi
       e.GOOGLE_MAIL_CLIENT_ID && e.GOOGLE_MAIL_CLIENT_SECRET
         ? { clientId: e.GOOGLE_MAIL_CLIENT_ID, clientSecret: e.GOOGLE_MAIL_CLIENT_SECRET }
         : undefined,
+    pubsubTopic: e.GOOGLE_PUBSUB_TOPIC,
+    initialSyncDays: e.INITIAL_SYNC_DAYS,
+    sendLaterMaxAttempts: e.SEND_LATER_MAX_ATTEMPTS,
   };
 }

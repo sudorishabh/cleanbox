@@ -2,10 +2,15 @@ import { ProviderError } from "@clearbox/providers";
 import { QUEUES } from "@clearbox/shared";
 import { Queue } from "bullmq";
 import type { Redis } from "ioredis";
+import type { ActionJob } from "./actions";
+import type { SendJob } from "./send";
 import type { SyncJob } from "./sync";
 
 export const SYNC_PAGE_JOB = "sync-page";
 export const SYNC_ATTEMPTS = 6;
+export const ACTION_JOB = "apply-actions";
+export const ACTION_ATTEMPTS = 6;
+export const SEND_JOB = "send-draft";
 
 /** Enqueues sync pages. Payloads hold ids, times and a page token: never content or tokens. */
 export interface SyncQueue {
@@ -44,4 +49,53 @@ export function syncBackoff(attemptsMade: number, error?: Error): number {
 /** Errors a retry can't fix. */
 export function isPermanentSyncError(error: unknown): boolean {
   return error instanceof ProviderError && (error.code === "invalid-request" || error.code === "cursor-expired");
+}
+
+/** Thread edits on their way to the provider. Not deduplicated: each one clears its own pending mark. */
+export interface ActionQueue {
+  enqueue(jobs: ActionJob[]): Promise<void>;
+  close(): Promise<void>;
+}
+
+export function createActionQueue(connection: Redis): ActionQueue {
+  const queue = new Queue<ActionJob>(QUEUES.providerActions, { connection });
+  const opts = { attempts: ACTION_ATTEMPTS, backoff: { type: "provider" }, removeOnComplete: 200, removeOnFail: 500 };
+  return {
+    async enqueue(jobs) {
+      if (jobs.length) await queue.addBulk(jobs.map((data) => ({ name: ACTION_JOB, data, opts })));
+    },
+    close: () => queue.close(),
+  };
+}
+
+/** Send later. One job per scheduled send, by id, so queuing it twice (the overdue sweep) is harmless. */
+export interface SendQueue {
+  schedule(job: SendJob, sendAt: Date, attempts: number): Promise<void>;
+  close(): Promise<void>;
+}
+
+export function createSendQueue(connection: Redis, now: () => Date = () => new Date()): SendQueue {
+  const queue = new Queue<SendJob>(QUEUES.send, { connection });
+  return {
+    async schedule(job, sendAt, attempts) {
+      await queue.add(SEND_JOB, job, {
+        jobId: `send-${job.scheduledSendId}`,
+        delay: Math.max(0, sendAt.getTime() - now().getTime()),
+        attempts,
+        backoff: { type: "provider" },
+        removeOnComplete: 200,
+        removeOnFail: 500,
+      });
+    },
+    close: () => queue.close(),
+  };
+}
+
+/**
+ * Send-later retry delay: the provider's Retry-After when it sent one, otherwise 2, 4, 8
+ * and 16 minutes, so five attempts span about half an hour.
+ */
+export function sendBackoff(attemptsMade: number, error?: Error): number {
+  if (error instanceof ProviderError && error.retryAfterMs) return Math.min(error.retryAfterMs, 15 * 60 * 1000);
+  return 2 * 60 * 1000 * 2 ** Math.max(0, attemptsMade - 1);
 }

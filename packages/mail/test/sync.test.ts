@@ -6,7 +6,19 @@ import { eq } from "drizzle-orm";
 import { Redis } from "ioredis";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { ProviderError } from "@clearbox/providers";
-import { failSyncJob, getBodies, markSyncFailed, mailboxContext, runSyncJob, saveThread, syncPage, tokenColumns, type SyncJob } from "../src";
+import {
+  eventStreamKey,
+  failSyncJob,
+  getBodies,
+  markPending,
+  markSyncFailed,
+  mailboxContext,
+  runSyncJob,
+  saveThread,
+  syncPage,
+  tokenColumns,
+  type SyncJob,
+} from "../src";
 import { fakeProvider } from "./fake-provider";
 import { hoursAgo, ME, meta, mine, NOW } from "./meta";
 
@@ -218,6 +230,94 @@ describe.skipIf(!url)("mail sync (integration)", () => {
       await failSyncJob({ db: db(), redis }, job(), "start-1");
       expect((await mailbox()).syncState).toBe("error");
       expect(await lock()).toBeNull();
+    });
+  });
+
+  describe("changes", () => {
+    const changesJob = (): SyncJob => ({ mailboxId, kind: "changes", since: "", processed: 0 });
+    const withRedis = (provider: ReturnType<typeof fakeProvider>["provider"]) => ({ ...deps(provider), redis });
+    const statusOf = async (providerThreadId: string) => {
+      const [row] = await db()
+        .select({ status: schema.classifications.status, inInbox: schema.threads.inInbox, doneAt: schema.threads.doneAt })
+        .from(schema.threads)
+        .innerJoin(schema.classifications, eq(schema.classifications.threadId, schema.threads.id))
+        .where(eq(schema.threads.providerThreadId, providerThreadId));
+      return row;
+    };
+
+    async function firstSync(threads: Record<string, ReturnType<typeof meta>[]>) {
+      const fake = fakeProvider(threads);
+      await syncPage(withRedis(fake.provider), job());
+      return fake;
+    }
+
+    it("re-reads the threads Gmail says changed: archiving there marks the thread done here", async () => {
+      const threads = { t1: [meta({ providerThreadId: "t1" })], t2: [meta({ providerThreadId: "t2" })] };
+      const fake = await firstSync(threads);
+      expect((await statusOf("t1"))!.status).toBe("needs_reply");
+
+      threads.t1 = [meta({ providerThreadId: "t1", inInbox: false, labels: [] })];
+      fake.state.changes = { kind: "changes", providerThreadIds: ["t1"], nextCursor: "history-2" };
+      await redis.del(eventStreamKey(userId));
+      expect(await runSyncJob(withRedis(fake.provider), changesJob(), "poll-1")).toEqual({ outcome: "done" });
+
+      expect((await statusOf("t1"))!.status).toBe("done");
+      expect((await statusOf("t2"))!.status).toBe("needs_reply");
+      expect((await mailbox()).historyCursor).toBe("history-2");
+      const events = await redis.xrange(eventStreamKey(userId), "-", "+");
+      expect(events.map(([, fields]) => JSON.parse(fields[1]!).type)).toEqual(["threads.changed"]);
+    });
+
+    it("reopens a thread moved back to the inbox in Gmail, even if it was done here", async () => {
+      const threads = { t1: [meta({ providerThreadId: "t1", sentAt: hoursAgo(5) })] };
+      const fake = await firstSync(threads);
+      // Done in Clearbox, then archived in Gmail by the provider action.
+      await db().update(schema.threads).set({ doneAt: hoursAgo(1) });
+      await db().update(schema.classifications).set({ status: "done", statusOverride: "done", statusOverrideAt: hoursAgo(1) });
+      threads.t1 = [meta({ providerThreadId: "t1", sentAt: hoursAgo(5), inInbox: false, labels: [] })];
+      fake.state.changes = { kind: "changes", providerThreadIds: ["t1"], nextCursor: "h2" };
+      await syncPage(withRedis(fake.provider), changesJob());
+      expect(await statusOf("t1")).toMatchObject({ status: "done", inInbox: false });
+
+      threads.t1 = [meta({ providerThreadId: "t1", sentAt: hoursAgo(5) })];
+      fake.state.changes = { kind: "changes", providerThreadIds: ["t1"], nextCursor: "h3" };
+      await syncPage(withRedis(fake.provider), changesJob());
+      expect(await statusOf("t1")).toMatchObject({ status: "needs_reply", inInbox: true, doneAt: null });
+    });
+
+    it("leaves alone a thread with an edit still on its way to Gmail", async () => {
+      const threads = { t1: [meta({ providerThreadId: "t1" })] };
+      const fake = await firstSync(threads);
+      await db().update(schema.threads).set({ unread: false });
+      await markPending(redis, mailboxId, ["t1"]);
+      fake.state.changes = { kind: "changes", providerThreadIds: ["t1"], nextCursor: "h2" };
+      await syncPage(withRedis(fake.provider), changesJob());
+      expect((await db().select().from(schema.threads))[0]!.unread).toBe(false);
+    });
+
+    it("resyncs the window when Gmail no longer has the history, under the same lock", async () => {
+      const fake = await firstSync({ t1: [meta({ providerThreadId: "t1" })] });
+      fake.state.changes = { kind: "resync-required" };
+      const result = await runSyncJob(withRedis(fake.provider), changesJob(), "poll-1");
+      expect(result).toMatchObject({ outcome: "next", next: { kind: "resync", lock: "poll-1", processed: 0 } });
+      const next = (result as { next: SyncJob }).next;
+      expect(Math.round((NOW.getTime() - new Date(next.since).getTime()) / 86_400_000)).toBe(90);
+      expect(await runSyncJob(withRedis(fake.provider), next, "x")).toEqual({ outcome: "done" });
+      expect(await redis.get(`cb:lock:sync:${mailboxId}`)).toBeNull();
+    });
+
+    it("needs a resync when the first sync never set a cursor, or never finished", async () => {
+      const { provider } = fakeProvider({});
+      expect(await syncPage(withRedis(provider), changesJob())).toEqual({ resync: true });
+      await db().update(schema.mailboxes).set({ historyCursor: "history-1" }).where(eq(schema.mailboxes.id, mailboxId));
+      expect(await syncPage(withRedis(provider), changesJob())).toEqual({ resync: true });
+    });
+
+    it("clears an earlier sync error once a poll works", async () => {
+      const fake = await firstSync({ t1: [meta({ providerThreadId: "t1" })] });
+      await markSyncFailed(db(), mailboxId);
+      await syncPage(withRedis(fake.provider), changesJob());
+      expect(await mailbox()).toMatchObject({ syncState: "synced", syncError: null });
     });
   });
 });

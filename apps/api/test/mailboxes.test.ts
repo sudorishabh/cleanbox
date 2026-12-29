@@ -16,6 +16,8 @@ function fakeGmail() {
     account: { providerAccountId: "g-123", email: "alex@acme.com", name: "Alex" },
     scopes: ["openid", "email", GMAIL_MODIFY],
     revoked: [] as string[],
+    watches: [] as string[],
+    stopped: 0,
     exchangeError: null as ProviderError | null,
   };
   const tokens = (): TokenSet => ({
@@ -36,6 +38,13 @@ function fakeGmail() {
     },
     async revoke(token: string) {
       state.revoked.push(token);
+    },
+    async watch(_ctx: unknown, topicName: string) {
+      state.watches.push(topicName);
+      return { cursor: "history-9", expiresAt: new Date(Date.now() + 7 * 86_400_000) };
+    },
+    async stopWatch() {
+      state.stopped++;
     },
   } as unknown as MailProvider;
   return { provider, state };
@@ -59,6 +68,8 @@ describe.skipIf(!hasServices)("mailboxes (integration)", () => {
     await t.db.delete(schema.auditLog);
     jobs.length = 0;
     gmail.state.revoked.length = 0;
+    gmail.state.watches.length = 0;
+    gmail.state.stopped = 0;
     gmail.state.scopes = ["openid", "email", GMAIL_MODIFY];
     gmail.state.account = { providerAccountId: "g-123", email: "alex@acme.com", name: "Alex" };
     gmail.state.exchangeError = null;
@@ -202,6 +213,12 @@ describe.skipIf(!hasServices)("mailboxes (integration)", () => {
     const sync = await post(`/v1/mailboxes/${mailbox!.id}/sync`);
     expect(sync.statusCode).toBe(202);
     expect(jobs).toHaveLength(1);
+    // Once synced, Sync now reads Gmail's change history.
+    await t.db.update(schema.mailboxes).set({ lastSyncedAt: new Date(), historyCursor: "history-1" }).where(eq(schema.mailboxes.id, mailbox!.id));
+    await post(`/v1/mailboxes/${mailbox!.id}/sync`);
+    expect(jobs.at(-1)).toEqual({ mailboxId: mailbox!.id, kind: "changes", since: "", processed: 0 });
+    // No Gmail push configured: no watch started or stopped.
+    expect(gmail.state.watches).toEqual([]);
 
     const patch = await t.app.inject({
       method: "PATCH",
@@ -228,6 +245,7 @@ describe.skipIf(!hasServices)("mailboxes (integration)", () => {
     });
     expect(del.statusCode).toBe(204);
     expect(gmail.state.revoked).toEqual(["refresh-1"]);
+    expect(gmail.state.stopped).toBe(0);
     expect(await t.db.select().from(schema.mailboxes)).toHaveLength(0);
     const audit = await t.db.select().from(schema.auditLog);
     expect(audit.map((a) => a.action).sort()).toEqual(["mailbox.connect", "mailbox.disconnect"]);
@@ -247,5 +265,40 @@ describe.skipIf(!hasServices)("mailboxes (integration)", () => {
     expect(defaultDisplayName("alex@gmail.com")).toBe("Gmail");
     expect(defaultDisplayName("alex@example.co.uk")).toBe("Example");
     expect(defaultDisplayName("a@acme.com")).toBe("Acme");
+  });
+  describe("with Gmail push set up", () => {
+    let plain: typeof t;
+    beforeAll(async () => {
+      plain = t;
+      t = await createTestApp(
+        {
+          GOOGLE_PUBSUB_TOPIC: "projects/p/topics/gmail",
+          GOOGLE_PUBSUB_PUSH_AUDIENCE: "https://api.example.com/v1/webhooks/gmail",
+          GOOGLE_PUBSUB_PUSH_SERVICE_ACCOUNT: "push@p.iam.gserviceaccount.com",
+        },
+        undefined,
+        { mailProviders: { gmail: gmail.provider }, syncQueue },
+      );
+    });
+    afterAll(async () => {
+      await t.close();
+      t = plain;
+    });
+
+    it("watches a mailbox once connected, and stops watching it on disconnect", async () => {
+      const { state } = await startConnect();
+      await callback(state);
+      expect(gmail.state.watches).toEqual(["projects/p/topics/gmail"]);
+      const [mailbox] = await t.db.select().from(schema.mailboxes);
+      expect(mailbox!.watchExpiresAt).not.toBeNull();
+
+      const del = await t.app.inject({
+        method: "DELETE",
+        url: `/v1/mailboxes/${mailbox!.id}`,
+        headers: { cookie: session.cookie, origin: ORIGIN, "x-csrf-token": session.csrf },
+      });
+      expect(del.statusCode).toBe(204);
+      expect(gmail.state.stopped).toBe(1);
+    });
   });
 });

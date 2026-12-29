@@ -15,4 +15,8 @@ export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];
 
 export const MAINTENANCE_JOBS = {
   purgeExpiredSessions: "purge-expired-sessions",
+  /** Every minute: reads each mailbox's changes, and re-queues overdue Send later jobs. */
+  pollMailboxes: "poll-mailboxes",
+  /** Daily, only with GOOGLE_PUBSUB_TOPIC set: renews Gmail push watches. */
+  renewWatches: "renew-watches",
 } as const;

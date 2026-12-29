@@ -26,6 +26,11 @@ interface InboxState {
 
   loadThreads(filter: ThreadFilter, options?: { silent?: boolean }): Promise<void>;
   loadMore(): Promise<void>;
+  /**
+   * Reloads the first page in place after a live update, keeping older pages already
+   * loaded (less any thread that was deleted), so the list doesn't jump back to the top.
+   */
+  refreshList(removedIds?: ID[]): Promise<void>;
   refreshCounts(): Promise<void>;
   openThread(id: ID | null): Promise<void>;
   /**
@@ -101,6 +106,27 @@ export const useInboxStore = create<InboxState>((set, get) => ({
     } finally {
       set({ loadingMore: false });
     }
+  },
+
+  async refreshList(removedIds = []) {
+    const { filter } = get();
+    const id = requestId;
+    const page = await emailService.getThreads(filter);
+    // The user changed the list meanwhile: that load wins.
+    if (id !== requestId) return;
+    set((s) => {
+      const fresh = new Set(page.threads.map((t) => t.id));
+      const removed = new Set(removedIds);
+      const oldest = page.threads.at(-1)?.lastMessageAt;
+      const older = page.nextCursor && oldest ? s.threads.filter((t) => !fresh.has(t.id) && !removed.has(t.id) && t.lastMessageAt < oldest) : [];
+      const threads = [...page.threads, ...older];
+      const visible = new Set(threads.map((t) => t.id));
+      return {
+        threads,
+        nextCursor: older.length ? s.nextCursor : page.nextCursor,
+        selectedIds: s.selectedIds.filter((x) => visible.has(x)),
+      };
+    });
   },
 
   async refreshCounts() {

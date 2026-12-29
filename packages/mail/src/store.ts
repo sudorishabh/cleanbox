@@ -74,6 +74,8 @@ export async function saveThread(
       if (existing) await tx.delete(schema.threads).where(eq(schema.threads.id, existing.id));
       return null;
     }
+    // Moved back to the inbox at the provider: that reopens a thread marked done here.
+    const reopened = existing !== undefined && !existing.inInbox && messages.some((m) => m.inInbox);
 
     const sorted = [...messages].sort((a, b) => a.sentAt.getTime() - b.sentAt.getTime());
     const last = sorted[sorted.length - 1]!;
@@ -91,6 +93,7 @@ export async function saveThread(
       hasAttachments: sorted.some((m) => m.attachments.length > 0),
       inInbox: sorted.some((m) => m.inInbox),
       providerSpam: sorted.some((m) => m.isSpam),
+      ...(reopened ? { doneAt: null } : {}),
       updatedAt: now,
     };
     if (existing) {
@@ -144,12 +147,14 @@ export async function saveThread(
         ),
       );
 
+    const user = await userStateOf(tx, existing);
+    const clearDoneOverride = reopened && user.statusOverride?.status === "done";
     const c = classifyThread({
       messages: sorted,
       mailboxEmail: mailbox.email,
       followUpDays: ctx.followUpDays,
       now,
-      user: await userStateOf(tx, existing),
+      user: reopened ? { ...user, doneAt: null, statusOverride: clearDoneOverride ? null : user.statusOverride } : user,
     });
     const classification = {
       status: c.status,
@@ -164,6 +169,7 @@ export async function saveThread(
       source: c.source,
       model: null,
       classifiedMessageId: lastMessageRowId,
+      ...(clearDoneOverride ? { statusOverride: null, statusOverrideAt: null } : {}),
       updatedAt: now,
     };
     await tx

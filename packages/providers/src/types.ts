@@ -2,8 +2,8 @@ import type { Provider } from "@clearbox/shared";
 
 /**
  * The provider adapter contract (design §4). Everything above packages/providers deals
- * only with these types. Milestone 2 covers OAuth and reading; push, writing and calendar
- * methods join in M3, M6 and M7.
+ * only with these types. OAuth and reading came in M2, changes, push and writing in M3;
+ * calendar methods join in M7.
  */
 
 export interface TokenSet {
@@ -78,6 +78,44 @@ export interface MessageBody {
   calendarIcs?: string;
 }
 
+/** What changed since a cursor: the threads to re-read, or a cursor too old to use. */
+export type ChangeSet =
+  | { kind: "changes"; providerThreadIds: string[]; nextCursor: string }
+  /** Gmail no longer has the history (404); a resync is needed. */
+  | { kind: "resync-required" };
+
+/** Push notifications for a mailbox (Gmail users.watch). */
+export interface WatchState {
+  /** The history cursor at the time of the watch. */
+  cursor: string;
+  expiresAt: Date;
+}
+
+/** A change made in Clearbox, mirrored to the provider (design §4, action mapping). */
+export type MailAction =
+  | { kind: "archive" }
+  | { kind: "unarchive" }
+  | { kind: "spam" }
+  | { kind: "not-spam" }
+  | { kind: "read"; value: boolean }
+  | { kind: "star"; value: boolean };
+
+/** A plain-text message to send or save as a draft. */
+export interface OutgoingMime {
+  from: Address;
+  to: string[];
+  cc: string[];
+  subject: string;
+  text: string;
+  /** For a reply: keeps it in the conversation at the provider and in other mail apps. */
+  reply?: { providerThreadId: string; inReplyTo?: string; references: string[] };
+}
+
+export interface SentMessage {
+  providerMessageId: string;
+  providerThreadId: string;
+}
+
 export interface MailProvider {
   readonly provider: Provider;
 
@@ -102,6 +140,21 @@ export interface MailProvider {
   currentCursor(ctx: ProviderContext): Promise<string>;
   /** Free-text search at the provider; returns provider thread ids. */
   search(ctx: ProviderContext, text: string, limit: number): Promise<string[]>;
+  /** The threads changed since `cursor`. */
+  getChanges(ctx: ProviderContext, cursor: string): Promise<ChangeSet>;
+
+  // Push (switched on by configuration)
+  watch(ctx: ProviderContext, topicName: string): Promise<WatchState>;
+  stopWatch(ctx: ProviderContext): Promise<void>;
+
+  // Writing
+  /** Applies the actions to a whole thread in one call. Idempotent. */
+  applyActions(ctx: ProviderContext, providerThreadId: string, actions: MailAction[]): Promise<void>;
+  send(ctx: ProviderContext, mail: OutgoingMime): Promise<SentMessage>;
+  /** Send later: the message lives only in the provider's Drafts folder until it's sent. */
+  createDraft(ctx: ProviderContext, mail: OutgoingMime): Promise<{ providerDraftId: string }>;
+  /** Throws ProviderError("not-found") if the user deleted the draft. */
+  sendDraft(ctx: ProviderContext, providerDraftId: string): Promise<SentMessage>;
 }
 
 export type ProviderErrorCode =

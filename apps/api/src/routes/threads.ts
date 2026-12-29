@@ -1,12 +1,12 @@
 import { schema } from "@clearbox/db";
-import { getBodies, mailboxContext, markDisconnected, type MailboxRow } from "@clearbox/mail";
+import { getBodies, mailboxContext, markDisconnected, type ActionQueue, type MailboxRow } from "@clearbox/mail";
 import { ProviderError } from "@clearbox/providers";
 import { ACTION_STATUSES, EMAIL_TYPES, PRIORITY_LEVELS } from "@clearbox/shared";
 import { and, eq, inArray, ne } from "drizzle-orm";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { MailProviders } from "../mail/providers";
-import { applyThreadPatch, restoreThreads, ThreadPatchSchema } from "../mail/thread-edits";
+import { applyThreadPatch, restoreThreads, sendToProvider, ThreadPatchSchema } from "../mail/thread-edits";
 import { decodeCursor, ThreadReader, type ThreadQuery } from "../mail/threads";
 import { HttpError } from "../plugins/errors";
 import { requireSession } from "../plugins/session";
@@ -49,7 +49,7 @@ const Ids = z.array(z.uuid()).min(1).max(200);
 const PatchBody = z.object({ ids: Ids, patch: ThreadPatchSchema });
 const RestoreBody = z.object({ ids: Ids });
 
-export async function threadRoutes(app: FastifyInstance, opts: { providers: MailProviders }) {
+export async function threadRoutes(app: FastifyInstance, opts: { providers: MailProviders; actionQueue: ActionQueue }) {
   const { config, db, redis } = app.deps;
   const reader = new ThreadReader(db, config.contentKeys);
   const tokenKeys = config.tokenKeys;
@@ -141,11 +141,14 @@ export async function threadRoutes(app: FastifyInstance, opts: { providers: Mail
     const { ids, patch } = PatchBody.parse(request.body);
     const userId = request.session!.userId;
     const changed = await applyThreadPatch(db, redis, userId, ids, patch);
-    return reader.byIds(userId, changed);
+    await sendToProvider(redis, opts.actionQueue, changed.jobs);
+    return reader.byIds(userId, changed.ids);
   });
 
   app.post("/threads/restore", { preHandler: requireSession }, async (request) => {
     const { ids } = RestoreBody.parse(request.body);
-    return { restored: await restoreThreads(db, redis, request.session!.userId, ids) };
+    const { restored, jobs } = await restoreThreads(db, redis, request.session!.userId, ids);
+    await sendToProvider(redis, opts.actionQueue, jobs);
+    return { restored };
   });
 }

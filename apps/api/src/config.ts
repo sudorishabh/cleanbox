@@ -49,7 +49,13 @@ const EnvSchema = z.object({
   GOOGLE_MAIL_CLIENT_ID: optional,
   GOOGLE_MAIL_CLIENT_SECRET: optional,
 
+  // Gmail push through Pub/Sub: off until all three are set. The worker polls every minute either way.
+  GOOGLE_PUBSUB_TOPIC: optional,
+  GOOGLE_PUBSUB_PUSH_AUDIENCE: optional,
+  GOOGLE_PUBSUB_PUSH_SERVICE_ACCOUNT: optional,
+
   INITIAL_SYNC_DAYS: z.coerce.number().int().min(1).max(365).default(90),
+  SEND_LATER_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(10).default(5),
   BODY_CACHE_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(900),
 });
 
@@ -84,7 +90,10 @@ export interface Config {
   microsoft?: OAuthClient & { tenant: string };
   /** Gmail mailbox client; connecting Gmail is off without it. */
   googleMail?: OAuthClient;
+  /** Gmail push; the webhook and watches are off without it. */
+  gmailPush?: { topic: string; audience: string; serviceAccount: string };
   initialSyncDays: number;
+  sendLaterMaxAttempts: number;
   bodyCacheTtlSeconds: number;
 }
 
@@ -113,6 +122,10 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
     } else if (trustProxy === true) {
       problems.push("TRUST_PROXY: trusting every proxy lets clients fake their address; give a hop count or addresses");
     }
+  }
+  const push = [e.GOOGLE_PUBSUB_TOPIC, e.GOOGLE_PUBSUB_PUSH_AUDIENCE, e.GOOGLE_PUBSUB_PUSH_SERVICE_ACCOUNT];
+  if (push.some(Boolean) && !push.every(Boolean)) {
+    problems.push("GOOGLE_PUBSUB_*: set the topic, push audience and push service account together, or none of them");
   }
   if (trustProxy === null) problems.push('TRUST_PROXY: use "true", "false", a hop count, or comma-separated addresses');
   if (problems.length > 0) throw new Error(`Invalid environment:\n${problems.map((p) => `  ${p}`).join("\n")}`);
@@ -143,7 +156,12 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
     google: pair(e.GOOGLE_LOGIN_CLIENT_ID, e.GOOGLE_LOGIN_CLIENT_SECRET),
     microsoft: ms && { ...ms, tenant: e.MS_TENANT },
     googleMail: pair(e.GOOGLE_MAIL_CLIENT_ID, e.GOOGLE_MAIL_CLIENT_SECRET),
+    gmailPush:
+      e.GOOGLE_PUBSUB_TOPIC && e.GOOGLE_PUBSUB_PUSH_AUDIENCE && e.GOOGLE_PUBSUB_PUSH_SERVICE_ACCOUNT
+        ? { topic: e.GOOGLE_PUBSUB_TOPIC, audience: e.GOOGLE_PUBSUB_PUSH_AUDIENCE, serviceAccount: e.GOOGLE_PUBSUB_PUSH_SERVICE_ACCOUNT }
+        : undefined,
     initialSyncDays: e.INITIAL_SYNC_DAYS,
+    sendLaterMaxAttempts: e.SEND_LATER_MAX_ATTEMPTS,
     bodyCacheTtlSeconds: e.BODY_CACHE_TTL_SECONDS,
   };
 }

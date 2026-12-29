@@ -77,6 +77,7 @@ describe.skipIf(!hasServices)("threads (integration)", () => {
   beforeEach(async () => {
     await t.redis.flushdb();
     await t.db.delete(schema.users);
+    t.queued.actions.length = 0;
     Object.assign(gmail.state, { searchResult: [], bodies: {}, bodyError: null, bodyCalls: 0 });
     const [user] = await t.db.insert(schema.users).values({ email: ME, emailVerified: true }).returning();
     userId = user!.id;
@@ -131,7 +132,7 @@ describe.skipIf(!hasServices)("threads (integration)", () => {
 
   it("filters like the inbox: spam and done hidden, sender, unread and status", async () => {
     await save("spam", [meta({ subject: "Win", isSpam: true, labels: ["SPAM"] })]);
-    await save("news", [meta({ subject: "Weekly digest", from: { name: "Digest", email: "news@letters.com" }, listUnsubscribe: { mailto: "x@letters.com" } })]);
+    await save("news", [meta({ subject: "Weekly digest", from: { name: "Digest", email: "news@letters.com" }, listUnsubscribe: { mailto: "x@letters.com", oneClick: false } })]);
     const done = await save("done", [meta({ subject: "Finished" })]);
     await send("PATCH", "/v1/threads", { ids: [done], patch: { status: "done" } });
 
@@ -187,8 +188,14 @@ describe.skipIf(!hasServices)("threads (integration)", () => {
     const res = await send("PATCH", "/v1/threads", { ids: [id], patch: { status: "done", priorityLevel: "high", unread: false } });
     expect(res.json()).toEqual([expect.objectContaining({ id, status: "done", unread: false, priority: { level: "high", score: 85, reasons: ["Set by you"] } })]);
 
-    // A re-sync of the same messages keeps the user's choices.
-    await save("a", [meta({ sentAt: hoursAgo(5), providerMessageId: "m-same" })]);
+    // Gmail is told: done archives, and the thread is held from sync until that lands.
+    const job = { mailboxId, threadId: id, providerThreadId: "a" };
+    expect(t.queued.actions).toEqual([{ ...job, fields: ["unread", "inbox"] }]);
+    expect(await t.redis.get(`cb:pending:${mailboxId}:a`)).toBe("1");
+    expect((await t.db.select().from(schema.threads))[0]).toMatchObject({ inInbox: false });
+
+    // A re-sync once Gmail has archived it keeps the user's choices.
+    await save("a", [meta({ sentAt: hoursAgo(5), providerMessageId: "m-same", inInbox: false, isRead: true, labels: [] })]);
     const [c] = await t.db.select().from(schema.classifications).where(eq(schema.classifications.threadId, id));
     expect(c).toMatchObject({ status: "done", priorityLevel: "high" });
 
@@ -196,7 +203,24 @@ describe.skipIf(!hasServices)("threads (integration)", () => {
     expect(undo.json()).toEqual({ restored: [id] });
     const [after] = await t.db.select().from(schema.classifications).where(eq(schema.classifications.threadId, id));
     expect(after).toMatchObject({ status: "needs_reply", userLockedPriority: false, statusOverride: null });
-    expect((await t.db.select().from(schema.threads))[0]).toMatchObject({ unread: true, doneAt: null });
+    expect((await t.db.select().from(schema.threads))[0]).toMatchObject({ unread: true, doneAt: null, inInbox: true });
+    // Undo puts Gmail back too.
+    expect(t.queued.actions.at(-1)).toEqual({ ...job, fields: ["unread", "inbox"] });
+  });
+
+  it("reports spam to Gmail and brings a thread back from spam into the inbox", async () => {
+    const id = await save("a", [meta()]);
+    await send("PATCH", "/v1/threads", { ids: [id], patch: { type: "spam" } });
+    expect((await t.db.select().from(schema.threads))[0]).toMatchObject({ providerSpam: true, inInbox: false });
+    // A status change leaves it in spam.
+    await send("PATCH", "/v1/threads", { ids: [id], patch: { status: "fyi", starred: true } });
+    expect((await t.db.select().from(schema.threads))[0]).toMatchObject({ providerSpam: true, inInbox: false });
+    await send("PATCH", "/v1/threads", { ids: [id], patch: { type: "task" } });
+    expect((await t.db.select().from(schema.threads))[0]).toMatchObject({ providerSpam: false, inInbox: true });
+    expect(t.queued.actions.map((a) => a.fields)).toEqual([["spam"], ["starred"], ["spam"]]);
+    // Nothing to tell Gmail when nothing it knows about changed.
+    await send("PATCH", "/v1/threads", { ids: [id], patch: { priorityLevel: "low" } });
+    expect(t.queued.actions).toHaveLength(3);
   });
 
   it("snoozes with a note, and won't touch another user's threads", async () => {

@@ -14,10 +14,15 @@ import { healthRoutes } from "./routes/health";
 import { meRoutes } from "./routes/me";
 import { authRoutes } from "./routes/auth";
 import { createOidcProviders, type OidcDeps } from "./auth/oidc";
-import { createSyncQueue, type SyncQueue } from "@clearbox/mail";
+import { createActionQueue, createSendQueue, createSyncQueue, type ActionQueue, type SendQueue, type SyncQueue } from "@clearbox/mail";
 import { createMailProviders, type MailProviders } from "./mail/providers";
 import { mailboxRoutes } from "./routes/mailboxes";
 import { threadRoutes } from "./routes/threads";
+import { messageRoutes } from "./routes/messages";
+import { notificationRoutes } from "./routes/notifications";
+import { eventRoutes } from "./routes/events";
+import { webhookRoutes } from "./routes/webhooks";
+import type { JWTVerifyGetKey } from "jose";
 
 export interface AppDeps {
   config: Config;
@@ -25,9 +30,13 @@ export interface AppDeps {
   redis: Redis;
   /** Test hook: local signing keys and a fake fetch for the sign-in providers. */
   oidc?: OidcDeps;
-  /** Test hooks: fake mailbox providers, and a queue that records jobs instead of using BullMQ. */
+  /** Test hooks: fake mailbox providers, and queues that record jobs instead of using BullMQ. */
   mailProviders?: MailProviders;
   syncQueue?: SyncQueue;
+  actionQueue?: ActionQueue;
+  sendQueue?: SendQueue;
+  /** Test hook: local keys in place of Google's, for signed Pub/Sub pushes. */
+  pushJwks?: JWTVerifyGetKey;
 }
 
 declare module "fastify" {
@@ -80,8 +89,10 @@ export async function buildApp(deps: AppDeps, options: { logger?: boolean } = {}
   await app.register(session);
 
   const syncQueue = deps.syncQueue ?? createSyncQueue(deps.redis);
+  const actionQueue = deps.actionQueue ?? createActionQueue(deps.redis);
+  const sendQueue = deps.sendQueue ?? createSendQueue(deps.redis);
   app.addHook("onClose", async () => {
-    await syncQueue.close();
+    await Promise.all([syncQueue.close(), actionQueue.close(), sendQueue.close()]);
   });
 
   await app.register(healthRoutes);
@@ -91,7 +102,11 @@ export async function buildApp(deps: AppDeps, options: { logger?: boolean } = {}
       await v1.register(authRoutes, { providers: createOidcProviders(config, deps.oidc) });
       const mailProviders = deps.mailProviders ?? createMailProviders(config);
       await v1.register(mailboxRoutes, { providers: mailProviders, syncQueue });
-      await v1.register(threadRoutes, { providers: mailProviders });
+      await v1.register(threadRoutes, { providers: mailProviders, actionQueue });
+      await v1.register(messageRoutes, { providers: mailProviders, sendQueue });
+      await v1.register(notificationRoutes);
+      await v1.register(eventRoutes);
+      await v1.register(webhookRoutes, { syncQueue, jwks: deps.pushJwks });
     },
     { prefix: "/v1" },
   );
