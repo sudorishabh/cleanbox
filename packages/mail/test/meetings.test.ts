@@ -6,7 +6,7 @@ import { randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { Redis } from "ioredis";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { runInvitationJob, saveThread, tokenColumns } from "../src";
+import { addMeetingToCalendar, listMeetings, MeetingError, rsvpMeeting, runInvitationJob, saveThread, tokenColumns } from "../src";
 import { fakeProvider } from "./fake-provider";
 import { hoursAgo, ME, meta, mine, NOW } from "./meta";
 
@@ -171,5 +171,80 @@ describe.skipIf(!url)("meetings from invitations (integration)", () => {
     expect(await runInvitationJob(deps(fake.provider), { ...job, threadId: "0194a0c0-0000-7000-8000-00000000beef" })).toBe("skipped");
     expect(await meetings()).toEqual([]);
     expect((await db().select().from(schema.mailboxes).where(eq(schema.mailboxes.id, mailboxId)))[0]!.syncState).toBe("synced");
+  });
+
+  async function invited(fake: ReturnType<typeof fakeProvider>, over: Parameters<typeof request>[0] = {}) {
+    const threadId = (await saveThread(saveCtx(), "t1", [meta({ providerMessageId: "inv", hasCalendarPart: true })]))!;
+    fake.state.invitations.set("inv", request(over));
+    await runInvitationJob(deps(fake.provider), { mailboxId, threadId, providerMessageId: "inv" });
+    return (await meetings())[0]!;
+  }
+
+  it("lists meetings in a range, earliest first, in the web app's shape", async () => {
+    const fake = fakeProvider({});
+    const row = await invited(fake);
+    expect(await listMeetings(db(), userId)).toEqual([
+      {
+        id: row.id,
+        threadId: row.threadId,
+        accountId: mailboxId,
+        kind: "meeting",
+        change: "invite",
+        title: "Design sync",
+        start: start.toISOString(),
+        end: end.toISOString(),
+        allDay: false,
+        location: "Room 4",
+        organizer: priya,
+        attendees: [priya, { name: ME, email: ME }],
+        rsvp: "needs_action",
+        addedToCalendar: true,
+      },
+    ]);
+    expect(await listMeetings(db(), userId, { from: end })).toEqual([]);
+    expect(await listMeetings(db(), userId, { to: start })).toEqual([]);
+    expect(await listMeetings(db(), userId, { from: start, to: end })).toHaveLength(1);
+  });
+
+  it("answers an invitation at the provider and keeps the answer", async () => {
+    const fake = fakeProvider({});
+    const row = await invited(fake);
+    const answered = await rsvpMeeting(deps(fake.provider), userId, row.id, "tentative");
+    expect(answered.rsvp).toBe("tentative");
+    expect(fake.calls.rsvps).toEqual([{ icalUid: "uid-sync", providerEventId: "event-1", value: "tentative" }]);
+    expect((await meetings())[0]).toMatchObject({ rsvp: "tentative" });
+
+    // A failed answer changes nothing here; a revoked grant disconnects the mailbox.
+    fake.state.calendarError = new ProviderError("forbidden", "calendar: 403");
+    await expect(rsvpMeeting(deps(fake.provider), userId, row.id, "declined")).rejects.toMatchObject({ code: "forbidden" });
+    fake.state.calendarError = new ProviderError("auth-revoked", "calendar: 401");
+    await expect(rsvpMeeting(deps(fake.provider), userId, row.id, "declined")).rejects.toMatchObject({ code: "reconnect_required" });
+    expect((await meetings())[0]).toMatchObject({ rsvp: "tentative" });
+    expect((await db().select().from(schema.mailboxes))[0]!.syncState).toBe("disconnected");
+  });
+
+  it("won't answer a meeting read from text, a canceled one, or another user's", async () => {
+    const fake = fakeProvider({});
+    const row = await invited(fake);
+    await expect(rsvpMeeting(deps(fake.provider), "0194a0c0-0000-7000-8000-00000000beef", row.id, "accepted")).rejects.toMatchObject({
+      code: "not_found",
+    });
+    await db().update(schema.meetings).set({ change: "cancellation" });
+    await expect(rsvpMeeting(deps(fake.provider), userId, row.id, "accepted")).rejects.toMatchObject({ code: "canceled" });
+    await db().update(schema.meetings).set({ change: "invite", source: "ai", icalUid: null });
+    await expect(rsvpMeeting(deps(fake.provider), userId, row.id, "accepted")).rejects.toBeInstanceOf(MeetingError);
+    expect(fake.calls.rsvps).toEqual([]);
+  });
+
+  it("adds a meeting to the calendar once, keeping the event it made", async () => {
+    const fake = fakeProvider({});
+    const row = await invited(fake, { providerEventId: undefined });
+    expect(row.addedToCalendar).toBe(false);
+    const added = await addMeetingToCalendar(deps(fake.provider), userId, row.id);
+    expect(added.addedToCalendar).toBe(true);
+    expect(fake.calls.events).toEqual([{ title: "Design sync", start, end, allDay: false, location: "Room 4", icalUid: "uid-sync" }]);
+    expect((await meetings())[0]).toMatchObject({ providerEventId: "event-1", addedToCalendar: true });
+    await addMeetingToCalendar(deps(fake.provider), userId, row.id);
+    expect(fake.calls.events).toHaveLength(1);
   });
 });

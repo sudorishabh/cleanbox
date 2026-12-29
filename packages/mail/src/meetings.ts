@@ -1,6 +1,7 @@
 import { schema } from "@clearbox/db";
-import { ProviderError, type Invitation, type InvitationDetails } from "@clearbox/providers";
-import { and, eq, isNotNull } from "drizzle-orm";
+import { ProviderError, type Invitation, type InvitationDetails, type InvitationRsvp } from "@clearbox/providers";
+import type { Meeting } from "@clearbox/shared";
+import { and, asc, eq, gt, isNotNull, lt } from "drizzle-orm";
 import { publishEvent } from "./events";
 import { notify } from "./notifications";
 import { loadMailbox, type SyncDeps } from "./sync";
@@ -131,4 +132,138 @@ export async function runInvitationJob(deps: SyncDeps, job: InvitationJob): Prom
   }
   if (!invitation) return "none";
   return saveInvitation(deps, { userId: mailbox.userId, mailboxId: mailbox.id, threadId: thread.id }, invitation);
+}
+
+/** The web app's shape of a meeting. */
+export function toMeeting(row: MeetingRow): Meeting {
+  return {
+    id: row.id,
+    threadId: row.threadId,
+    accountId: row.mailboxId,
+    kind: row.kind,
+    change: row.change,
+    title: row.title,
+    start: row.startAt.toISOString(),
+    end: row.endAt.toISOString(),
+    allDay: row.allDay,
+    ...(row.location ? { location: row.location } : {}),
+    ...(row.joinUrl ? { joinUrl: row.joinUrl } : {}),
+    organizer: row.organizer,
+    attendees: row.attendees,
+    rsvp: row.rsvp as InvitationRsvp,
+    addedToCalendar: row.addedToCalendar,
+    ...(row.previousStartAt ? { previousStart: row.previousStartAt.toISOString() } : {}),
+  };
+}
+
+/** The meetings list is short; this caps a range left open. */
+export const MEETINGS_LIMIT = 500;
+
+/** The user's meetings that end after `from` and start before `to`, earliest first. */
+export async function listMeetings(db: SyncDeps["db"], userId: string, range: { from?: Date; to?: Date } = {}): Promise<Meeting[]> {
+  const rows = await db
+    .select()
+    .from(schema.meetings)
+    .where(
+      and(
+        eq(schema.meetings.userId, userId),
+        range.from ? gt(schema.meetings.endAt, range.from) : undefined,
+        range.to ? lt(schema.meetings.startAt, range.to) : undefined,
+      ),
+    )
+    .orderBy(asc(schema.meetings.startAt))
+    .limit(MEETINGS_LIMIT);
+  return rows.map(toMeeting);
+}
+
+/** Why a calendar action didn't happen. Messages are for people; none holds content. */
+export class MeetingError extends Error {
+  constructor(
+    readonly code: "not_found" | "no_invitation" | "canceled" | "reconnect_required",
+    message: string,
+  ) {
+    super(message);
+    this.name = "MeetingError";
+  }
+}
+
+/** Loads the user's meeting with its mailbox's provider. */
+async function meetingWithProvider(deps: SyncDeps, userId: string, meetingId: string) {
+  const [row] = await deps.db
+    .select()
+    .from(schema.meetings)
+    .where(and(eq(schema.meetings.id, meetingId), eq(schema.meetings.userId, userId)));
+  if (!row) throw new MeetingError("not_found", "That meeting isn't here any more.");
+  const loaded = await loadMailbox(deps, row.mailboxId);
+  if (loaded.stopped === "missing") throw new MeetingError("not_found", "That meeting isn't here any more.");
+  if (loaded.stopped) throw new MeetingError("reconnect_required", "Reconnect this mailbox to use its calendar.");
+  return { row, ...loaded };
+}
+
+/** A revoked grant disconnects the mailbox; every provider error is then thrown on. */
+async function providerFailed(deps: SyncDeps, mailboxId: string, error: unknown): Promise<never> {
+  if (error instanceof ProviderError && error.code === "auth-revoked") {
+    await markDisconnected(deps.db, mailboxId);
+    throw new MeetingError("reconnect_required", "Reconnect this mailbox to use its calendar.");
+  }
+  throw error;
+}
+
+async function changed(deps: SyncDeps, row: MeetingRow) {
+  if (deps.redis) await publishEvent(deps.redis, row.userId, { type: "threads.changed", threadIds: [row.threadId], removedIds: [] });
+}
+
+/**
+ * Answers an invitation at the provider, which tells the organizer, then keeps the answer.
+ * Only a meeting read from a real invitation can be answered.
+ */
+export async function rsvpMeeting(
+  deps: SyncDeps,
+  userId: string,
+  meetingId: string,
+  value: Exclude<InvitationRsvp, "needs_action">,
+): Promise<Meeting> {
+  const { row, mailbox, provider, ctx } = await meetingWithProvider(deps, userId, meetingId);
+  if (row.source !== "ical" || !row.icalUid) {
+    throw new MeetingError("no_invitation", "This meeting came from the text of an email, so there's no invitation to answer.");
+  }
+  if (row.change === "cancellation") throw new MeetingError("canceled", "This meeting was canceled.");
+  try {
+    await provider.rsvp(ctx, { icalUid: row.icalUid, providerEventId: row.providerEventId ?? undefined, owner: mailbox.email }, value);
+  } catch (error) {
+    await providerFailed(deps, mailbox.id, error);
+  }
+  const [saved] = await deps.db.update(schema.meetings).set({ rsvp: value }).where(eq(schema.meetings.id, row.id)).returning();
+  await changed(deps, saved!);
+  return toMeeting(saved!);
+}
+
+/**
+ * Puts the meeting on the mailbox's own calendar. An invitation already there is reused
+ * rather than copied; nobody is invited or told.
+ */
+export async function addMeetingToCalendar(deps: SyncDeps, userId: string, meetingId: string): Promise<Meeting> {
+  const { row, mailbox, provider, ctx } = await meetingWithProvider(deps, userId, meetingId);
+  if (row.addedToCalendar) return toMeeting(row);
+  if (row.change === "cancellation") throw new MeetingError("canceled", "This meeting was canceled.");
+  let providerEventId: string;
+  try {
+    ({ providerEventId } = await provider.addEvent(ctx, {
+      title: row.title,
+      start: row.startAt,
+      end: row.endAt,
+      allDay: row.allDay,
+      ...(row.location ? { location: row.location } : {}),
+      ...(row.icalUid ? { icalUid: row.icalUid } : {}),
+    }));
+  } catch (error) {
+    return providerFailed(deps, mailbox.id, error);
+  }
+  const [saved] = await deps.db
+    .update(schema.meetings)
+    .set({ providerEventId, addedToCalendar: true })
+    .where(eq(schema.meetings.id, row.id))
+    .returning();
+  await changed(deps, saved!);
+  return toMeeting(saved!);
 }

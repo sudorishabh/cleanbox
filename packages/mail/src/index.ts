@@ -96,9 +96,15 @@ export {
   type FollowUpRow,
 } from "./follow-ups";
 export {
+  addMeetingToCalendar,
   INVITATION_MAX_AGE_DAYS,
+  listMeetings,
+  MeetingError,
+  MEETINGS_LIMIT,
+  rsvpMeeting,
   runInvitationJob,
   saveInvitation,
+  toMeeting,
   type InvitationJob,
   type InvitationRunResult,
 } from "./meetings";
