@@ -15,3 +15,21 @@ export {
   type StructuredResult,
 } from "./provider";
 export { ForbiddenOpenAiRequest, responsesOnlyFetch } from "./responses-only-fetch";
+export {
+  classifyWithAi,
+  CLASSIFY_MAX_OUTPUT_TOKENS,
+  type AiClassification,
+  type CallInfo,
+  type ClassifySettings,
+} from "./classify/classify";
+export {
+  buildEmailBlock,
+  buildUserContext,
+  domainOf,
+  ownText,
+  type ClassifyMessage,
+  type ClassifyThreadInput,
+  type CorrectionExample,
+  type UserContext,
+} from "./classify/input";
+export { CLASSIFY_PROMPT, CLASSIFY_PROMPT_WITH_EXAMPLES, type PromptVariant } from "./classify/prompt";
