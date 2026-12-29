@@ -1,3 +1,4 @@
+import { loadAiConfig, type AiConfig } from "@clearbox/ai";
 import { parseKeyRing, type KeyRing } from "@clearbox/shared/crypto";
 import { z } from "zod";
 import type { SessionSecrets } from "./auth/sessions";
@@ -95,6 +96,8 @@ export interface Config {
   initialSyncDays: number;
   sendLaterMaxAttempts: number;
   bodyCacheTtlSeconds: number;
+  /** OpenAI settings; the on-demand AI features answer only when `ai.enabled`. */
+  ai: AiConfig;
 }
 
 /**
@@ -163,6 +166,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
     initialSyncDays: e.INITIAL_SYNC_DAYS,
     sendLaterMaxAttempts: e.SEND_LATER_MAX_ATTEMPTS,
     bodyCacheTtlSeconds: e.BODY_CACHE_TTL_SECONDS,
+    ai: loadAiConfig(source),
   };
 }
 
