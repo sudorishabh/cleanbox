@@ -43,8 +43,8 @@ import { MAINTENANCE_JOBS, QUEUES, TIMER_JOBS } from "@clearbox/shared";
 import { Queue, Worker } from "bullmq";
 import { Redis } from "ioredis";
 import type { Server } from "node:http";
-import pino from "pino";
 import { loadConfig } from "./config";
+import { createLogger } from "./logger";
 import { createClassifyProcessor } from "./jobs/classify";
 import { pollMailboxes } from "./jobs/poll";
 import { createRetryingProcessor } from "./jobs/retrying";
@@ -54,7 +54,7 @@ import { createSyncProcessor } from "./sync/processor";
 
 const config = loadConfig();
 // Logs hold ids, counts, durations and error codes only (§7).
-const log = pino({ level: config.logLevel, base: { service: "worker" } });
+const log = createLogger(config.logLevel);
 const { db, close } = createDb(config.databaseUrl, { max: 10 });
 // BullMQ workers block on Redis, so they need maxRetriesPerRequest: null.
 const connection = new Redis(config.redisUrl, { maxRetriesPerRequest: null });
