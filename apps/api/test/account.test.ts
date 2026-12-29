@@ -1,5 +1,5 @@
 import { schema } from "@clearbox/db";
-import { saveThread, tokenColumns } from "@clearbox/mail";
+import { runExportJob, saveThread, tokenColumns } from "@clearbox/mail";
 import type { MailProvider, ProviderMessageMeta } from "@clearbox/providers";
 import { eq } from "drizzle-orm";
 import { v7 as uuidv7 } from "uuid";
@@ -51,6 +51,7 @@ describe.skipIf(!hasServices)("deleting an account (integration)", () => {
     await t.db.delete(schema.users);
     await t.db.delete(schema.auditLog);
     revoked.length = 0;
+    t.queued.exports.length = 0;
   });
 
   /** A user with one Gmail mailbox, one synced thread and a session. */
@@ -106,6 +107,36 @@ describe.skipIf(!hasServices)("deleting an account (integration)", () => {
     expect((await t.redis.keys("cb:*")).sort()).toEqual([`cb:events:${sam.userId}`]);
     expect(await t.db.select().from(schema.threads).where(eq(schema.threads.userId, sam.userId))).toHaveLength(1);
     expect((await t.app.inject({ method: "GET", url: "/v1/me", headers: { cookie: sam.cookie } })).statusCode).toBe(200);
+  });
+
+  it("exports the user's data for one download, to that user only", async () => {
+    const alex = await person("alex@acme.com");
+    const sam = await person("sam@acme.com");
+    const headers = (who: { cookie: string; csrf: string }) => ({ cookie: who.cookie, origin: ORIGIN, "x-csrf-token": who.csrf });
+    const get = (who: { cookie: string }, path: string) => t.app.inject({ method: "GET", url: path, headers: { cookie: who.cookie } });
+
+    const started = await t.app.inject({ method: "POST", url: "/v1/me/export", headers: headers(alex) });
+    expect(started.statusCode).toBe(202);
+    const { id } = started.json() as { id: string };
+    expect((await get(alex, `/v1/me/export/${id}`)).json()).toEqual({ id, state: "pending" });
+    expect((await get(alex, `/v1/me/export/${id}/file`)).statusCode).toBe(409);
+
+    expect(t.queued.exports).toEqual([{ userId: alex.userId, exportId: id }]);
+    await runExportJob({ db: t.db, redis: t.redis, contentKeys: t.config.contentKeys }, t.queued.exports[0]!);
+    expect((await get(alex, `/v1/me/export/${id}`)).json()).toEqual({ id, state: "ready" });
+    expect((await get(sam, `/v1/me/export/${id}`)).statusCode).toBe(404);
+
+    const file = await get(alex, `/v1/me/export/${id}/file`);
+    expect(file.statusCode).toBe(200);
+    expect(file.headers["content-disposition"]).toMatch(/^attachment; filename="clearbox-export-\d{4}-\d{2}-\d{2}\.json"$/);
+    expect(file.headers["cache-control"]).toBe("no-store");
+    const data = file.json() as { user: { id: string }; threads: { subject: string }[] };
+    expect(data.user.id).toBe(alex.userId);
+    expect(data.threads.map((x) => x.subject)).toEqual(["Q3 review"]);
+    expect((await get(alex, `/v1/me/export/${id}/file`)).statusCode).toBe(404);
+
+    const audit = await t.db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "data.export"));
+    expect(audit.map((a) => a.userRef)).toEqual([auditUserRef(t.config.auditHmacKey, alex.userId)]);
   });
 
   it("needs a signed-in user", async () => {
