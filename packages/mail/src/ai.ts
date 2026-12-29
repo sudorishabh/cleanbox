@@ -25,6 +25,7 @@ import { adjustPriority } from "./classify";
 import { publishEvent } from "./events";
 import type { SyncDeps } from "./sync";
 import { loadMailbox } from "./sync";
+import { validZone } from "./zone";
 
 export interface ClassifyDeps extends SyncDeps {
   redis: Redis;
@@ -345,7 +346,10 @@ async function classifyOnce(deps: ClassifyDeps, job: ClassifyJob): Promise<Class
     loaded.ctx,
     recent.map((m) => ({ id: m.id, providerMessageId: m.providerMessageId })),
   );
-  const [user] = await deps.db.select({ name: schema.users.name, email: schema.users.email }).from(schema.users).where(eq(schema.users.id, job.userId));
+  const [user] = await deps.db
+    .select({ name: schema.users.name, email: schema.users.email, timezone: schema.users.timezone })
+    .from(schema.users)
+    .where(eq(schema.users.id, job.userId));
   const addresses = (
     await deps.db.select({ email: schema.mailboxes.email }).from(schema.mailboxes).where(eq(schema.mailboxes.userId, job.userId))
   ).map((m) => m.email);
@@ -367,8 +371,8 @@ async function classifyOnce(deps: ClassifyDeps, job: ClassifyJob): Promise<Class
     {
       name: user?.name ?? user?.email ?? loaded.mailbox.email,
       addresses: addresses.length ? addresses : [loaded.mailbox.email],
-      // Clearbox keeps no time zone on the server yet; dates are read as UTC.
-      timeZone: "UTC",
+      // Relative dates ("Friday at 3") are read in the user's zone, set from their browser.
+      timeZone: validZone(user?.timezone),
       today: now,
       vipSenders: [],
     },

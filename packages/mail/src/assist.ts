@@ -26,6 +26,7 @@ import { createHash } from "node:crypto";
 import { recordUsage, tokensUsedToday } from "./ai";
 import { getBodies } from "./bodies";
 import { loadMailbox, type SyncDeps } from "./sync";
+import { validZone } from "./zone";
 
 /**
  * The on-demand AI features (design §5): summaries, smart replies, drafts, rewrites,
@@ -109,17 +110,6 @@ export async function featureUser(db: Database, userId: string): Promise<Feature
     .from(schema.users)
     .where(eq(schema.users.id, userId));
   return { name: user?.name || user?.email || "", timeZone: validZone(user?.timezone) };
-}
-
-/** An IANA zone Intl accepts, else UTC. */
-export function validZone(zone: string | null | undefined): string {
-  if (!zone) return "UTC";
-  try {
-    new Intl.DateTimeFormat("en-US", { timeZone: zone });
-    return zone;
-  } catch {
-    return "UTC";
-  }
 }
 
 const localDay = (timeZone: string, d: Date) =>

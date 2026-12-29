@@ -93,6 +93,6 @@ export {
   threadDraftReply,
   threadSmartReplies,
   threadSummary,
-  validZone,
   type AssistDeps,
 } from "./assist";
+export { validZone } from "./zone";
