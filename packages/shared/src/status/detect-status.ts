@@ -16,7 +16,10 @@ export interface StatusInput {
   responseExpectation: ResponseExpectation;
   /** Days of silence after my message before it becomes "follow up due". */
   followUpDays: number;
-  /** A per-thread follow-up's due time, which takes the place of followUpDays. */
+  /**
+   * When an open follow-up the user asked for ("remind me if no reply") falls due. It takes
+   * the place of followUpDays and applies whatever the classifier expected.
+   */
   followUpDueAt?: Date | null;
   /** A status the user set by hand, and when. */
   userStatusOverride?: { status: ActionStatus; setAt: Date } | null;
@@ -36,12 +39,18 @@ export function detectStatus(input: StatusInput): ActionStatus {
   if (doneSinceLastMessage || !input.inInbox || input.providerSpam) return "done";
   if (input.snoozedUntil && input.snoozedUntil.getTime() > input.now.getTime()) return "reminder";
 
+  const asked = input.followUpDueAt?.getTime();
   const override = input.userStatusOverride;
-  if (override && override.setAt.getTime() >= last) return override.status;
+  if (override && override.setAt.getTime() >= last) {
+    // "Waiting" by hand with a reminder set still falls due when the reminder does.
+    if (override.status === "waiting" && asked !== undefined && input.now.getTime() > asked) return "follow_up_due";
+    return override.status;
+  }
 
   if (!input.lastMessageFromMe && input.responseExpectation === "from_me") return "needs_reply";
-  if (input.lastMessageFromMe && input.responseExpectation === "from_others") {
-    const due = input.followUpDueAt?.getTime() ?? last + input.followUpDays * DAY_MS;
+  // A reminder the user asked for counts even when nobody seemed expected to answer.
+  if (input.lastMessageFromMe && (input.responseExpectation === "from_others" || asked !== undefined)) {
+    const due = asked ?? last + input.followUpDays * DAY_MS;
     return input.now.getTime() > due ? "follow_up_due" : "waiting";
   }
   return "fyi";
@@ -59,11 +68,14 @@ export function nextStatusChangeAt(input: StatusInput): Date | null {
   if (doneSinceLastMessage || !input.inInbox || input.providerSpam) return null;
   if (input.snoozedUntil && input.snoozedUntil.getTime() > now) return input.snoozedUntil;
 
+  const asked = input.followUpDueAt?.getTime();
   const override = input.userStatusOverride;
-  if (override && override.setAt.getTime() >= last) return null;
+  if (override && override.setAt.getTime() >= last) {
+    return override.status === "waiting" && asked !== undefined && asked >= now ? new Date(asked + 1) : null;
+  }
 
-  if (input.lastMessageFromMe && input.responseExpectation === "from_others") {
-    const due = input.followUpDueAt?.getTime() ?? last + input.followUpDays * DAY_MS;
+  if (input.lastMessageFromMe && (input.responseExpectation === "from_others" || asked !== undefined)) {
+    const due = asked ?? last + input.followUpDays * DAY_MS;
     // detectStatus calls it due once now is past `due`.
     return due >= now ? new Date(due + 1) : null;
   }

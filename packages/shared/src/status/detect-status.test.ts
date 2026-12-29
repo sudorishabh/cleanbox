@@ -119,3 +119,25 @@ describe("nextStatusChangeAt", () => {
     expect(next({ ...waiting, userStatusOverride: { status: "fyi", setAt: hoursAgo(1) } })).toBeNull();
   });
 });
+
+describe("a reminder the user asked for", () => {
+  const mine: Partial<StatusInput> = { lastMessageFromMe: true, responseExpectation: "none" };
+  const manualWaiting = { status: "waiting" as const, setAt: hoursAgo(1) };
+
+  it("falls due over a Waiting set by hand, and says when", () => {
+    const dueAt = new Date(now.getTime() + 60_000);
+    expect(status({ ...mine, userStatusOverride: manualWaiting, followUpDueAt: dueAt })).toBe("waiting");
+    expect(nextStatusChangeAt({ ...base, ...mine, userStatusOverride: manualWaiting, followUpDueAt: dueAt })).toEqual(
+      new Date(dueAt.getTime() + 1),
+    );
+    expect(status({ ...mine, userStatusOverride: manualWaiting, followUpDueAt: hoursAgo(1) })).toBe("follow_up_due");
+  });
+
+  it("doesn't change other statuses set by hand", () => {
+    expect(status({ ...mine, userStatusOverride: { status: "fyi", setAt: hoursAgo(1) }, followUpDueAt: hoursAgo(1) })).toBe("fyi");
+  });
+
+  it("isn't needed for a reply someone owes me", () => {
+    expect(status({ ...mine, followUpDueAt: null })).toBe("fyi");
+  });
+});
