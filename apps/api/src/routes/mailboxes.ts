@@ -156,7 +156,7 @@ export async function mailboxRoutes(
     if (!config.gmailPush || mailbox.provider !== "gmail") return;
     const syncDeps = { db, redis, providers: opts.providers, tokenKeys: config.tokenKeys, contentKeys: config.contentKeys };
     try {
-      await startWatch(syncDeps, mailbox.id, config.gmailPush.topic);
+      await startWatch(syncDeps, mailbox.id, { gmailTopic: config.gmailPush.topic });
     } catch (error) {
       request.log.warn({ code: error instanceof ProviderError ? error.code : "unknown", mailboxId: mailbox.id }, "gmail watch failed");
     }

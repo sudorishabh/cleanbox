@@ -127,7 +127,7 @@ const maintenance = new Worker(
         return counts;
       }
       case MAINTENANCE_JOBS.renewWatches: {
-        const counts = await renewWatches(syncDeps, config.pubsubTopic!);
+        const counts = await renewWatches(syncDeps, { gmailTopic: config.pubsubTopic });
         log.info({ job: job.name, ...counts }, "maintenance job done");
         return counts;
       }

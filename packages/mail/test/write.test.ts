@@ -1,7 +1,7 @@
 import { createDb, schema } from "@clearbox/db";
 import { resetTestDatabase } from "@clearbox/db/testing";
-import { parseKeyRing } from "@clearbox/shared/crypto";
-import { ProviderError } from "@clearbox/providers";
+import { parseKeyRing, sha256 } from "@clearbox/shared/crypto";
+import { ProviderError, type MailProvider, type WatchTarget } from "@clearbox/providers";
 import { randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { Redis } from "ioredis";
@@ -12,7 +12,9 @@ import {
   eventStreamKey,
   failActionJob,
   failSendJob,
+  graphNotificationMailbox,
   mailboxesToPoll,
+  onGraphLifecycle,
   markPending,
   overdueSends,
   pendingAmong,
@@ -103,10 +105,10 @@ describe.skipIf(!url)("writing to the provider (integration)", () => {
       });
   });
 
-  const deps = (provider: ReturnType<typeof fakeProvider>["provider"]) => ({
+  const deps = (provider: MailProvider) => ({
     db: db(),
     redis,
-    providers: { gmail: provider },
+    providers: { gmail: provider, outlook: provider },
     tokenKeys,
     contentKeys,
     now: () => NOW,
@@ -281,13 +283,85 @@ describe.skipIf(!url)("writing to the provider (integration)", () => {
 
     it("renews watches that are missing or end within two days, keeping sync's cursor", async () => {
       const fake = fakeProvider({});
-      expect(await renewWatches(deps(fake.provider), "projects/p/topics/t")).toEqual({ renewed: 1, failed: 0 });
+      expect(await renewWatches(deps(fake.provider), { gmailTopic: "projects/p/topics/t" })).toEqual({ renewed: 1, failed: 0 });
       const [after] = await db().select().from(schema.mailboxes);
       expect(after!.watchExpiresAt).not.toBeNull();
       expect(after!.historyCursor).toBe("history-1");
 
       await setMailbox({ watchExpiresAt: new Date(NOW.getTime() + 5 * 86_400_000) });
-      expect(await renewWatches(deps(fake.provider), "projects/p/topics/t")).toEqual({ renewed: 0, failed: 0 });
+      expect(await renewWatches(deps(fake.provider), { gmailTopic: "projects/p/topics/t" })).toEqual({ renewed: 0, failed: 0 });
+    });
+
+    it("leaves a provider without push set up to the poll", async () => {
+      const fake = fakeProvider({});
+      expect(await renewWatches(deps(fake.provider), { webhookBaseUrl: "https://api.example" })).toEqual({ renewed: 0, failed: 0 });
+    });
+
+    describe("Outlook subscriptions", () => {
+      const push = { webhookBaseUrl: "https://api.example/" };
+      /** A Graph-like watch: a new subscription, or a renewal of the one named. */
+      function graphLike() {
+        const targets: (WatchTarget & { current?: string })[] = [];
+        let next = 1;
+        const provider = {
+          ...fakeProvider({}).provider,
+          provider: "outlook",
+          async watch(_ctx: unknown, target: WatchTarget, current?: { watchId?: string }) {
+            targets.push({ ...target, current: current?.watchId });
+            const expiresAt = new Date(NOW.getTime() + 7 * 86_400_000);
+            return current?.watchId ? { watchId: current.watchId, expiresAt, renewed: true } : { watchId: `sub-${next++}`, expiresAt };
+          },
+        } as MailProvider;
+        return { provider, targets };
+      }
+      const clientStateOf = (t: WatchTarget | undefined) => (t?.kind === "webhook" ? t.clientState : "");
+
+      beforeEach(() => setMailbox({ provider: "outlook", providerAccountId: "oid-1" }));
+
+      it("subscribes with a fresh clientState and keeps only its hash", async () => {
+        const graph = graphLike();
+        expect(await renewWatches(deps(graph.provider), push)).toEqual({ renewed: 1, failed: 0 });
+        expect(graph.targets[0]).toMatchObject({
+          kind: "webhook",
+          notificationUrl: "https://api.example/v1/webhooks/graph",
+          lifecycleUrl: "https://api.example/v1/webhooks/graph/lifecycle",
+        });
+        const secret = clientStateOf(graph.targets[0]);
+        expect(secret.length).toBeGreaterThanOrEqual(32);
+        const [row] = await db().select().from(schema.mailboxes);
+        expect(row).toMatchObject({ watchId: "sub-1", watchSecretHash: sha256(secret) });
+
+        expect(await graphNotificationMailbox(db(), "sub-1", secret)).toBe(mailboxId);
+        expect(await graphNotificationMailbox(db(), "sub-1", "guess")).toBeUndefined();
+        expect(await graphNotificationMailbox(db(), "sub-2", secret)).toBeUndefined();
+        expect(await graphNotificationMailbox(db(), "sub-1", undefined)).toBeUndefined();
+        await setMailbox({ syncState: "disconnected" });
+        expect(await graphNotificationMailbox(db(), "sub-1", secret)).toBeUndefined();
+      });
+
+      it("renews the same subscription and keeps its clientState", async () => {
+        const graph = graphLike();
+        await renewWatches(deps(graph.provider), push);
+        const secret = clientStateOf(graph.targets[0]);
+        await setMailbox({ watchExpiresAt: new Date(NOW.getTime() + 86_400_000) });
+        expect(await renewWatches(deps(graph.provider), push)).toEqual({ renewed: 1, failed: 0 });
+        expect(graph.targets[1]!.current).toBe("sub-1");
+        expect(await graphNotificationMailbox(db(), "sub-1", secret)).toBe(mailboxId);
+      });
+
+      it("handles lifecycle events: renew, subscribe again, or sync", async () => {
+        const graph = graphLike();
+        await renewWatches(deps(graph.provider), push);
+        expect(await onGraphLifecycle(deps(graph.provider), mailboxId, "missed", push)).toBe("sync");
+        expect(await onGraphLifecycle(deps(graph.provider), mailboxId, "reauthorizationRequired", push)).toBe("renewed");
+        expect(graph.targets.at(-1)!.current).toBe("sub-1");
+        expect(await onGraphLifecycle(deps(graph.provider), mailboxId, "subscriptionRemoved", push)).toBe("resubscribed");
+        expect(graph.targets.at(-1)!.current).toBeUndefined();
+        const [row] = await db().select().from(schema.mailboxes);
+        expect(row!.watchId).toBe("sub-2");
+        expect(await graphNotificationMailbox(db(), "sub-2", clientStateOf(graph.targets.at(-1)))).toBe(mailboxId);
+        expect(await onGraphLifecycle(deps(graph.provider), mailboxId, "somethingNew", push)).toBe("ignored");
+      });
     });
   });
 });
