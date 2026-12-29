@@ -5,6 +5,8 @@ import type { KeyRing } from "@clearbox/shared/crypto";
 import { and, eq, inArray } from "drizzle-orm";
 import type { Redis } from "ioredis";
 import { publishEvent } from "./events";
+import { followUpDaysFor } from "./follow-ups";
+import type { InvitationJob } from "./meetings";
 import { pendingAmong } from "./pending";
 import { saveThread, type SaveContext } from "./store";
 import { mailboxContext, type MailboxRow } from "./tokens";
@@ -29,6 +31,8 @@ export interface SyncDeps {
    * sync or resync, which waits behind new mail. Absent when AI is off.
    */
   classify?: (threadIds: string[], options: { backfill: boolean; mailboxId: string; userId: string }) => Promise<void>;
+  /** Queues reading new invitations into meetings. Absent outside the worker (the API's read-back after sending). */
+  readInvitations?: (jobs: InvitationJob[]) => Promise<void>;
 }
 
 /**
@@ -57,12 +61,6 @@ export type SyncPageResult =
   | { stopped: "missing" | "disconnected" };
 
 export const SYNC_FAILED_MESSAGE = "Syncing stopped because of an error. Try Sync now.";
-
-async function followUpDaysFor(db: Database, userId: string): Promise<number> {
-  const [row] = await db.select({ data: schema.settings.data }).from(schema.settings).where(eq(schema.settings.userId, userId));
-  const days = row?.data?.defaultFollowUpDays;
-  return typeof days === "number" && days > 0 ? days : 3;
-}
 
 /** The days a first sync or a resync reads: the user's setting, else the server default. */
 export async function syncWindowDays(db: Database, userId: string, fallback: number): Promise<number> {
@@ -110,8 +108,10 @@ async function readThreads(
     followUpDays: await followUpDaysFor(deps.db, mailbox.userId),
     now,
     needsAi: (id) => toClassify.push(id),
+    invitations: (threadId, ids) => invitations.push(...ids.map((providerMessageId) => ({ mailboxId: mailbox.id, threadId, providerMessageId }))),
   };
   const toClassify: string[] = [];
+  const invitations: InvitationJob[] = [];
   const threadIds: string[] = [];
   const removedIds: string[] = [];
   const remove = async (providerThreadId: string) => {
@@ -145,6 +145,7 @@ async function readThreads(
   if (deps.classify && toClassify.length > 0) {
     await deps.classify(toClassify, { backfill, mailboxId: mailbox.id, userId: mailbox.userId });
   }
+  if (deps.readInvitations && invitations.length > 0) await deps.readInvitations(invitations);
   return { threadIds };
 }
 

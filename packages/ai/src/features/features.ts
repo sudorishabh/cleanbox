@@ -22,6 +22,7 @@ import type { AiFeature, LlmProvider } from "../provider";
 import {
   BRIEFING_PROMPT,
   DRAFT_REPLY_PROMPT,
+  NUDGE_PROMPT,
   REWRITE_PROMPT,
   SEARCH_PROMPT,
   SMART_REPLIES_PROMPT,
@@ -184,6 +185,27 @@ export function draftReply(
     [userLine(user, [`Tone: ${tone}`]), block],
     { wire: TextWire, name: "draft" },
     2_500,
+    (w) => checkText(w),
+  );
+}
+
+/** A follow-up to someone who hasn't replied to the user's last message. */
+export function draftNudge(
+  provider: LlmProvider,
+  settings: FeatureSettings,
+  user: FeatureUser,
+  thread: ClassifyThreadInput,
+  p: { tone: ReplyTone; waitingOn: string },
+): Promise<FeatureResult<string>> {
+  const block = buildThreadBlock(thread, user, { maxMessages: DRAFT_MAX_MESSAGES, perMessageChars: DRAFT_MESSAGE_MAX_CHARS });
+  return run(
+    provider,
+    settings,
+    "nudge",
+    NUDGE_PROMPT,
+    [userLine(user, [`Tone: ${p.tone}`, `Waiting on: ${p.waitingOn}`]), block],
+    { wire: TextWire, name: "nudge" },
+    1_500,
     (w) => checkText(w),
   );
 }

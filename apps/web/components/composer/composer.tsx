@@ -21,7 +21,7 @@ import { AccountDot } from "@/components/common/account-dot";
 import { AiBadge } from "@/components/common/ai";
 import { Kbd } from "@/components/common/kbd";
 import { textToHtml } from "@/lib/text";
-import { aiService, emailService, FOLLOW_UPS_LIVE, SAMPLE_MAIL, type RewriteMode } from "@/services";
+import { aiService, emailService, SAMPLE_MAIL, type RewriteMode } from "@/services";
 import { useAiLive } from "@/stores/session-store";
 import { useHotkeys } from "@/hooks/use-hotkeys";
 import { useAccountStore } from "@/stores/account-store";
@@ -125,7 +125,6 @@ function ComposerForm({ draft, onClose }: { draft: ComposerDraft; onClose: () =>
     setError(null);
     setSending(true);
     const snapshot: ComposerDraft = { ...draft, accountId, to, subject, body: bodyText(), aiDrafted };
-    const reminding = FOLLOW_UPS_LIVE && remind;
     let result: Awaited<ReturnType<typeof emailService.send>>;
     try {
       result = await emailService.send({
@@ -135,7 +134,7 @@ function ComposerForm({ draft, onClose }: { draft: ComposerDraft; onClose: () =>
         subject,
         bodyText: snapshot.body,
         scheduledFor: scheduledFor?.toISOString(),
-        remindAfterDays: reminding ? Number(remindDays) : undefined,
+        remindAfterDays: remind ? Number(remindDays) : undefined,
       });
     } catch (e) {
       // The draft stays open, so nothing typed is lost.
@@ -155,7 +154,7 @@ function ComposerForm({ draft, onClose }: { draft: ComposerDraft; onClose: () =>
 
     const title = scheduledFor ? `Scheduled for ${format(scheduledFor, "EEE, MMM d 'at' h:mm a")}` : "Sent";
     if (SAMPLE_MAIL) {
-      const reminder = reminding ? ` We'll remind you if there's no reply in ${remindDays} days.` : "";
+      const reminder = remind ? ` We'll remind you if there's no reply in ${remindDays} days.` : "";
       toast.success(title, {
         description: `This is a prototype, so nothing was actually sent.${reminder}`,
         action: scheduledFor ? { label: "Edit", onClick: () => openComposer(snapshot) } : undefined,
@@ -258,26 +257,24 @@ function ComposerForm({ draft, onClose }: { draft: ComposerDraft; onClose: () =>
       <RichTextEditor editor={editor} autoFocus={!!draft.to} />
 
       <div className="space-y-3 border-t px-4 py-3">
-        {FOLLOW_UPS_LIVE && (
-          <div className="flex flex-wrap items-center gap-2">
-            <Switch id="composer-remind" checked={remind} onCheckedChange={setRemind} />
-            <Label htmlFor="composer-remind" className="font-normal">
-              Remind me if no reply in
-            </Label>
-            <Select value={remindDays} onValueChange={setRemindDays} disabled={!remind}>
-              <SelectTrigger className="h-7 w-24" aria-label="Days before reminder">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {[1, 2, 3, 5, 7].map((d) => (
-                  <SelectItem key={d} value={String(d)}>
-                    {d} {d === 1 ? "day" : "days"}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <Switch id="composer-remind" checked={remind} onCheckedChange={setRemind} />
+          <Label htmlFor="composer-remind" className="font-normal">
+            Remind me if no reply in
+          </Label>
+          <Select value={remindDays} onValueChange={setRemindDays} disabled={!remind}>
+            <SelectTrigger className="h-7 w-24" aria-label="Days before reminder">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {[1, 2, 3, 5, 7].map((d) => (
+                <SelectItem key={d} value={String(d)}>
+                  {d} {d === 1 ? "day" : "days"}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
 
         {error && (
           <p role="alert" className="text-sm text-destructive">

@@ -12,6 +12,7 @@ import {
   real,
   smallint,
   text,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 import { createdAt, id, tstz } from "./columns";
@@ -57,6 +58,8 @@ export const classifications = pgTable(
     /** A status the user set by hand. It holds until a message newer than status_override_at arrives. */
     statusOverride: text("status_override"),
     statusOverrideAt: tstz("status_override_at"),
+    /** When the status changes by itself (a snooze ends, a follow-up falls due); the timer sweep re-checks it then. */
+    nextCheckAt: tstz("next_check_at"),
     updatedAt: tstz("updated_at").notNull().defaultNow(),
   },
   (t) => [
@@ -64,6 +67,7 @@ export const classifications = pgTable(
     check("classifications_priority_score_check", sql`${t.priorityScore} between 0 and 100`),
     index("classifications_user_status_idx").on(t.userId, t.status),
     index("classifications_user_type_idx").on(t.userId, t.type),
+    index("classifications_next_check_idx").on(t.nextCheckAt).where(sql`${t.nextCheckAt} is not null`),
   ],
 );
 
@@ -122,6 +126,8 @@ export const meetings = pgTable(
   (t) => [
     check("meetings_source_check", sql`${t.source} in ('ical','ai')`),
     index("meetings_user_start_idx").on(t.userId, t.startAt),
+    // An invitation's update or cancellation changes its meeting instead of adding another.
+    uniqueIndex("meetings_thread_ical_uid_key").on(t.threadId, t.icalUid).where(sql`${t.icalUid} is not null`),
   ],
 );
 
@@ -141,7 +147,11 @@ export const followUps = pgTable(
     createdAt: createdAt(),
     resolvedAt: tstz("resolved_at"),
   },
-  (t) => [index("follow_ups_user_state_due_idx").on(t.userId, t.state, t.dueAt)],
+  (t) => [
+    index("follow_ups_user_state_due_idx").on(t.userId, t.state, t.dueAt),
+    // At most one open follow-up per thread.
+    uniqueIndex("follow_ups_thread_open_key").on(t.threadId).where(sql`${t.state} <> 'resolved'`),
+  ],
 );
 
 /**

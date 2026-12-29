@@ -158,4 +158,48 @@ describe.skipIf(!hasServices)("messages and notifications (integration)", () => 
     expect((await post("/v1/notifications/read", { ids: [first, theirs] })).json()).toEqual({ read: [first] });
     expect((await get("/v1/notifications")).json().unreadCount).toBe(1);
   });
+
+  describe("follow-ups", () => {
+    const saveCtx = () => ({ db: t.db, contentKeys: t.config.contentKeys, mailbox: { id: mailboxId, userId, email: ME }, followUpDays: 3, now: new Date() });
+    const del = (id: string) => t.app.inject({ method: "DELETE", url: `/v1/follow-ups/${id}`, headers: headers() });
+
+    it("sets the reminder asked for at sending, links it to the thread and lists it", async () => {
+      const threadId = (await saveThread(saveCtx(), "t1", [meta()]))!;
+      expect((await post("/v1/messages", email({ threadId, remindAfterDays: 2 }))).statusCode).toBe(200);
+
+      const [listed] = (await get("/v1/follow-ups")).json();
+      expect(listed).toMatchObject({ threadId, accountId: mailboxId, state: "pending", waitingOn: { email: "priya@partner.com" } });
+      expect(Date.parse(listed.dueAt) - Date.parse(listed.createdAt)).toBe(2 * 86_400_000);
+      // The fake provider has no bodies, so the list stands in for the reading pane.
+      const thread = (await get("/v1/threads")).json().threads.find((i: { id: string }) => i.id === threadId);
+      expect(thread).toMatchObject({ status: "waiting", followUpId: listed.id });
+
+      expect((await del(listed.id)).statusCode).toBe(204);
+      expect((await get("/v1/follow-ups")).json()).toEqual([]);
+      expect((await del(listed.id)).statusCode).toBe(404);
+    });
+
+    it("sets one by hand on the user's own threads only", async () => {
+      const threadId = (await saveThread(saveCtx(), "t1", [meta(), meta({ providerMessageId: "m2", from: { email: ME }, sentByUser: true })]))!;
+      const res = await post("/v1/follow-ups", { threadId, days: 3 });
+      expect(res.statusCode).toBe(201);
+      expect(res.json()).toMatchObject({ threadId, state: "pending" });
+      expect((await post("/v1/follow-ups", { threadId: uuidv7(), days: 3 })).statusCode).toBe(404);
+      expect((await post("/v1/follow-ups", { threadId, days: 0 })).statusCode).toBe(400);
+    });
+
+    it("schedules the end of a snooze for the timer sweep", async () => {
+      const threadId = (await saveThread(saveCtx(), "t1", [meta()]))!;
+      const until = new Date(Date.now() + 3_600_000).toISOString();
+      const res = await t.app.inject({
+        method: "PATCH",
+        url: "/v1/threads",
+        payload: { ids: [threadId], patch: { status: "reminder", snoozedUntil: until } },
+        headers: headers(),
+      });
+      expect(res.statusCode).toBe(200);
+      const [c] = await t.db.select().from(schema.classifications).where(eq(schema.classifications.threadId, threadId));
+      expect(c).toMatchObject({ status: "reminder", nextCheckAt: new Date(until) });
+    });
+  });
 });

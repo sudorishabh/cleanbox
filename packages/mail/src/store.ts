@@ -5,6 +5,7 @@ import { encryptField, fieldAad, type KeyRing } from "@clearbox/shared/crypto";
 import { and, eq, notInArray } from "drizzle-orm";
 import { v7 as uuidv7 } from "uuid";
 import { classifyThread, isFromMe, type AiVerdict, type UserState } from "./classify";
+import { resolveIfAnswered } from "./follow-ups";
 
 export interface SaveContext {
   db: Database;
@@ -14,7 +15,12 @@ export interface SaveContext {
   now: Date;
   /** Called after the save commits for a thread whose new last message signals couldn't sort. */
   needsAi?: (threadId: string) => void;
+  /** Called after the save commits with new, recent messages from others that carry an invitation. */
+  invitations?: (threadId: string, providerMessageIds: string[]) => void;
 }
+
+/** Invitations older than this aren't read (meetings.ts, INVITATION_MAX_AGE_DAYS). */
+const INVITATION_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 
 const PREVIEW_MAX = 200;
 
@@ -120,8 +126,17 @@ export async function saveThread(
       ).map((m) => [m.providerMessageId, m.id]),
     );
     let lastMessageRowId = "";
+    const newInvitations: string[] = [];
     for (const m of sorted) {
       const id = known.get(m.providerMessageId) ?? uuidv7();
+      if (
+        !known.has(m.providerMessageId) &&
+        m.hasCalendarPart &&
+        !isFromMe(m, mailbox.email) &&
+        m.sentAt.getTime() > now.getTime() - INVITATION_WINDOW_MS
+      ) {
+        newInvitations.push(m.providerMessageId);
+      }
       lastMessageRowId = id;
       const values = {
         ...sealContent(contentKeys, "messages", id, m.subject, m.snippet),
@@ -156,6 +171,10 @@ export async function saveThread(
         ),
       );
 
+    // A reply from someone else ends the wait a follow-up was set for.
+    const lastReply = [...sorted].reverse().find((m) => !isFromMe(m, mailbox.email));
+    const followUp = existing ? await resolveIfAnswered(tx, threadId, lastReply?.sentAt ?? null, now) : undefined;
+
     const previous = await classificationOf(tx, existing);
     const user = userStateOf(existing, previous);
     const clearDoneOverride = reopened && user.statusOverride?.status === "done";
@@ -165,6 +184,7 @@ export async function saveThread(
       messages: sorted,
       mailboxEmail: mailbox.email,
       followUpDays: ctx.followUpDays,
+      followUpDueAt: followUp?.dueAt ?? null,
       now,
       user: reopened ? { ...user, doneAt: null, statusOverride: clearDoneOverride ? null : user.statusOverride } : user,
       ai: kept && verdictOf(kept),
@@ -182,6 +202,7 @@ export async function saveThread(
       source: c.source,
       model: kept?.model ?? null,
       classifiedMessageId: lastMessageRowId,
+      nextCheckAt: c.nextCheckAt,
       ...(clearDoneOverride ? { statusOverride: null, statusOverrideAt: null } : {}),
       updatedAt: now,
     };
@@ -190,10 +211,11 @@ export async function saveThread(
       .values({ threadId, userId: mailbox.userId, ...classification })
       .onConflictDoUpdate({ target: schema.classifications.threadId, set: classification });
 
-    return { threadId, needsAi: !kept && !c.signalDecided };
+    return { threadId, needsAi: !kept && !c.signalDecided, newInvitations };
   }).then((saved) => {
     if (!saved) return null;
     if (saved.needsAi) ctx.needsAi?.(saved.threadId);
+    if (saved.newInvitations.length) ctx.invitations?.(saved.threadId, saved.newInvitations);
     return saved.threadId;
   });
 }

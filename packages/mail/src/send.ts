@@ -2,7 +2,9 @@ import { schema } from "@clearbox/db";
 import { ProviderError, type OutgoingMime, type ProviderContext, type MailProvider } from "@clearbox/providers";
 import { and, asc, eq, inArray, isNotNull, lte } from "drizzle-orm";
 import type { Redis } from "ioredis";
+import { setFollowUp } from "./follow-ups";
 import { notify } from "./notifications";
+import { recheckThreads } from "./timers";
 import { loadMailbox, refreshThreads, type SyncDeps } from "./sync";
 import { markDisconnected, type MailboxRow } from "./tokens";
 
@@ -15,6 +17,8 @@ export interface SendInput {
   cc: string[];
   subject: string;
   bodyText: string;
+  /** "Remind me if no reply in N days": a follow-up is set once the message is sent. */
+  remindAfterDays?: number;
 }
 
 /** Why a send was refused before reaching the provider. */
@@ -85,12 +89,25 @@ async function readBack(deps: SyncDeps, mailboxId: string, providerThreadId: str
   }
 }
 
+/** Sets the follow-up asked for at sending. Best effort: the message is already sent. */
+async function remindIfNoReply(deps: SyncDeps, userId: string, threadId: string | null, days: number | null | undefined) {
+  if (!threadId || !days) return;
+  const now = deps.now?.() ?? new Date();
+  try {
+    if (await setFollowUp(deps.db, userId, threadId, days, now)) await recheckThreads(deps.db, [threadId], now);
+  } catch {
+    // The reminder is lost, not the message; the user can set it again from the thread.
+  }
+}
+
 /** Sends now. Returns the Clearbox thread, when it could be read back straight away. */
 export async function sendNow(deps: SyncDeps, userId: string, input: SendInput): Promise<{ threadId: string | null }> {
   const { mailbox, provider, ctx, mime } = await prepare(deps, userId, input);
   try {
     const sent = await provider.send(ctx, mime);
-    return { threadId: (await readBack(deps, mailbox.id, sent.providerThreadId)) ?? input.threadId ?? null };
+    const threadId = (await readBack(deps, mailbox.id, sent.providerThreadId)) ?? input.threadId ?? null;
+    await remindIfNoReply(deps, userId, threadId, input.remindAfterDays);
+    return { threadId };
   } catch (error) {
     if (error instanceof ProviderError && error.code === "auth-revoked") {
       await markDisconnected(deps.db, mailbox.id);
@@ -107,7 +124,7 @@ export async function sendNow(deps: SyncDeps, userId: string, input: SendInput):
 export async function scheduleSend(
   deps: SyncDeps,
   userId: string,
-  input: SendInput & { sendAt: Date; remindAfterDays?: number },
+  input: SendInput & { sendAt: Date },
 ): Promise<{ id: string; sendAt: Date }> {
   const { mailbox, provider, ctx, mime } = await prepare(deps, userId, input);
   let providerDraftId: string;
@@ -182,6 +199,7 @@ export async function runSendJob(deps: SendDeps, job: SendJob): Promise<SendRunR
     await set({ state: "sent", lastErrorCode: null });
     const threadId = await readBack(deps, row.mailboxId, sent.providerThreadId);
     if (threadId && !row.threadId) await set({ threadId });
+    await remindIfNoReply(deps, row.userId, threadId ?? row.threadId, row.remindAfterDays);
     return "sent";
   } catch (error) {
     if (!(error instanceof ProviderError)) throw error;

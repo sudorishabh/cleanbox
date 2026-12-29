@@ -59,6 +59,7 @@ export async function messageRoutes(app: FastifyInstance, opts: { providers: Mai
       cc: body.cc,
       subject: body.subject,
       bodyText: body.bodyText,
+      remindAfterDays: body.remindAfterDays,
     };
 
     if (!body.scheduledFor) {
@@ -77,7 +78,7 @@ export async function messageRoutes(app: FastifyInstance, opts: { providers: Mai
     }
     let scheduled;
     try {
-      scheduled = await scheduleSend(syncDeps, userId, { ...input, sendAt, remindAfterDays: body.remindAfterDays });
+      scheduled = await scheduleSend(syncDeps, userId, { ...input, sendAt });
     } catch (error) {
       request.log.warn({ code: error instanceof ProviderError || error instanceof SendError ? error.code : "unknown" }, "schedule failed");
       return sendFailure(error);

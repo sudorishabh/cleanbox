@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { detectStatus, type StatusInput } from "./detect-status";
+import { detectStatus, nextStatusChangeAt, type StatusInput } from "./detect-status";
 
 const now = new Date("2026-12-28T12:00:00Z");
 const hoursAgo = (h: number) => new Date(now.getTime() - h * 3_600_000);
@@ -79,5 +79,65 @@ describe("detectStatus", () => {
     it("for my own message that asks nothing", () => {
       expect(status({ lastMessageFromMe: true, responseExpectation: "none" })).toBe("fyi");
     });
+  });
+});
+
+describe("nextStatusChangeAt", () => {
+  const next = (over: Partial<StatusInput>) => nextStatusChangeAt({ ...base, ...over });
+  const waiting: Partial<StatusInput> = { lastMessageFromMe: true, responseExpectation: "from_others" };
+
+  it("is the end of a snooze", () => {
+    const until = new Date(now.getTime() + 3_600_000);
+    expect(next({ snoozedUntil: until })).toEqual(until);
+  });
+
+  it("is just past the follow-up time while waiting", () => {
+    const due = hoursAgo(2).getTime() + 3 * 24 * 3_600_000;
+    expect(next(waiting)).toEqual(new Date(due + 1));
+    expect(detectStatus({ ...base, ...waiting, now: new Date(due + 1) })).toBe("follow_up_due");
+    expect(detectStatus({ ...base, ...waiting, now: new Date(due) })).toBe("waiting");
+  });
+
+  it("uses a thread's own follow-up time when it has one", () => {
+    const dueAt = new Date(now.getTime() + 60_000);
+    expect(next({ ...waiting, followUpDueAt: dueAt })).toEqual(new Date(dueAt.getTime() + 1));
+  });
+
+  it("is the snooze end first when a waiting thread is snoozed", () => {
+    const until = new Date(now.getTime() + 60_000);
+    expect(next({ ...waiting, snoozedUntil: until })).toEqual(until);
+  });
+
+  it("is null once the follow-up is already due", () => {
+    expect(next({ ...waiting, lastMessageAt: hoursAgo(24 * 4) })).toBeNull();
+  });
+
+  it("is null when only a message or the user can change it", () => {
+    expect(next({})).toBeNull();
+    expect(next({ ...waiting, inInbox: false })).toBeNull();
+    expect(next({ ...waiting, doneAt: hoursAgo(1) })).toBeNull();
+    expect(next({ ...waiting, userStatusOverride: { status: "fyi", setAt: hoursAgo(1) } })).toBeNull();
+  });
+});
+
+describe("a reminder the user asked for", () => {
+  const mine: Partial<StatusInput> = { lastMessageFromMe: true, responseExpectation: "none" };
+  const manualWaiting = { status: "waiting" as const, setAt: hoursAgo(1) };
+
+  it("falls due over a Waiting set by hand, and says when", () => {
+    const dueAt = new Date(now.getTime() + 60_000);
+    expect(status({ ...mine, userStatusOverride: manualWaiting, followUpDueAt: dueAt })).toBe("waiting");
+    expect(nextStatusChangeAt({ ...base, ...mine, userStatusOverride: manualWaiting, followUpDueAt: dueAt })).toEqual(
+      new Date(dueAt.getTime() + 1),
+    );
+    expect(status({ ...mine, userStatusOverride: manualWaiting, followUpDueAt: hoursAgo(1) })).toBe("follow_up_due");
+  });
+
+  it("doesn't change other statuses set by hand", () => {
+    expect(status({ ...mine, userStatusOverride: { status: "fyi", setAt: hoursAgo(1) }, followUpDueAt: hoursAgo(1) })).toBe("fyi");
+  });
+
+  it("isn't needed for a reply someone owes me", () => {
+    expect(status({ ...mine, followUpDueAt: null })).toBe("fyi");
   });
 });

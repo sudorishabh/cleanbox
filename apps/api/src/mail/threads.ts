@@ -17,6 +17,13 @@ type ClassificationRow = typeof schema.classifications.$inferSelect;
 type MessageRow = typeof schema.messages.$inferSelect;
 type ActionItemRow = typeof schema.actionItems.$inferSelect;
 
+/** What a thread links to besides its messages. */
+export interface ThreadExtras {
+  actionItems: ActionItemRow[];
+  followUpId?: string;
+  meetingId?: string;
+}
+
 /** The list query, already validated. `providerMatches` is the result of a provider search, when there is a query. */
 export interface ThreadQuery {
   accountIds?: string[];
@@ -162,26 +169,41 @@ export class ThreadReader {
     return this.open("messages", m.id, "preview_enc", m.previewEnc, m.contentKeyVersion);
   }
 
-  /** Action items by thread, oldest first. */
-  async actionItemsOf(threadIds: string[]): Promise<Map<string, ActionItemRow[]>> {
-    const byThread = new Map<string, ActionItemRow[]>();
+  /** What a thread links to: its action items (oldest first), its latest follow-up and its meeting. */
+  async extrasOf(threadIds: string[]): Promise<Map<string, ThreadExtras>> {
+    const byThread = new Map<string, ThreadExtras>(threadIds.map((id) => [id, { actionItems: [] }]));
     if (threadIds.length === 0) return byThread;
-    const rows = await this.db
-      .select()
-      .from(schema.actionItems)
-      .where(inArray(schema.actionItems.threadId, threadIds))
-      .orderBy(asc(schema.actionItems.createdAt), asc(schema.actionItems.id));
-    for (const a of rows) byThread.set(a.threadId, [...(byThread.get(a.threadId) ?? []), a]);
+    const [items, followUps, meetings] = await Promise.all([
+      this.db
+        .select()
+        .from(schema.actionItems)
+        .where(inArray(schema.actionItems.threadId, threadIds))
+        .orderBy(asc(schema.actionItems.createdAt), asc(schema.actionItems.id)),
+      this.db
+        .select({ id: schema.followUps.id, threadId: schema.followUps.threadId })
+        .from(schema.followUps)
+        .where(inArray(schema.followUps.threadId, threadIds))
+        .orderBy(asc(schema.followUps.createdAt)),
+      // The last one listed wins: an invitation's own details ("ical") over what the model read ("ai").
+      this.db
+        .select({ id: schema.meetings.id, threadId: schema.meetings.threadId })
+        .from(schema.meetings)
+        .where(inArray(schema.meetings.threadId, threadIds))
+        .orderBy(asc(schema.meetings.source), asc(schema.meetings.startAt)),
+    ]);
+    for (const a of items) byThread.get(a.threadId)!.actionItems.push(a);
+    for (const f of followUps) byThread.get(f.threadId)!.followUpId = f.id;
+    for (const m of meetings) byThread.get(m.threadId)!.meetingId = m.id;
     return byThread;
   }
 
   private async withMessages(rows: { t: ThreadRow; c: ClassificationRow }[]): Promise<Thread[]> {
     if (rows.length === 0) return [];
     const ids = rows.map((r) => r.t.id);
-    const [messages, items] = await Promise.all([this.messagesOf(ids), this.actionItemsOf(ids)]);
+    const [messages, extras] = await Promise.all([this.messagesOf(ids), this.extrasOf(ids)]);
     const byThread = new Map<string, MessageRow[]>();
     for (const m of messages) byThread.set(m.threadId, [...(byThread.get(m.threadId) ?? []), m]);
-    return rows.map((r) => this.toThread(r.t, r.c, byThread.get(r.t.id) ?? [], undefined, items.get(r.t.id)));
+    return rows.map((r) => this.toThread(r.t, r.c, byThread.get(r.t.id) ?? [], undefined, extras.get(r.t.id)));
   }
 
   /** The web app's Thread. Message bodies are empty unless `bodies` has them (they're never stored). */
@@ -190,8 +212,9 @@ export class ThreadReader {
     c: ClassificationRow,
     messages: MessageRow[],
     bodies?: Map<string, string>,
-    actionItems: ActionItemRow[] = [],
+    extras: ThreadExtras = { actionItems: [] },
   ): Thread {
+    const { actionItems } = extras;
     return {
       id: t.id,
       accountId: t.mailboxId,
@@ -229,6 +252,8 @@ export class ThreadReader {
       },
       ...(t.snoozedUntil ? { snoozedUntil: t.snoozedUntil.toISOString() } : {}),
       ...(t.reminderNote ? { reminderNote: t.reminderNote } : {}),
+      ...(extras.followUpId ? { followUpId: extras.followUpId } : {}),
+      ...(extras.meetingId ? { meetingId: extras.meetingId } : {}),
     };
   }
 

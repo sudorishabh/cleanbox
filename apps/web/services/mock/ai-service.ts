@@ -156,4 +156,17 @@ export const mockAiService: AiService = {
   rewrite(text, mode) {
     return simulate(() => REWRITERS[mode](text), { latency: 900 });
   },
+
+  draftNudge(followUpId, tone) {
+    return simulate(
+      () => {
+        const followUp = getDb().followUps.find((f) => f.id === followUpId);
+        if (!followUp) throw new Error(`Follow-up ${followUpId} not found`);
+        if (followUp.suggestedNudge) return followUp.suggestedNudge;
+        const { subject } = findThread(followUp.threadId);
+        return `${TONE_OPENERS[tone](firstName(followUp.waitingOn.name)).split("\n")[0]}\n\nFollowing up on "${subject}". Any update when you get a moment?\n\n${TONE_CLOSERS[tone]}`;
+      },
+      { latency: 1000 },
+    );
+  },
 };

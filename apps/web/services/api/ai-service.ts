@@ -28,4 +28,8 @@ export const apiAiService: AiService = {
     const { text: result } = await apiFetch<{ text: string }>("/ai/rewrite", { method: "POST", body: JSON.stringify({ text, mode }) });
     return result;
   },
+  async draftNudge(followUpId, tone) {
+    const { text } = await apiFetch<{ text: string }>(`/follow-ups/${followUpId}/nudge`, { method: "POST", body: JSON.stringify({ tone }) });
+    return text;
+  },
 };

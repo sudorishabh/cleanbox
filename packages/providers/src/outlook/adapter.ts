@@ -1,6 +1,17 @@
 import { parseAddressList } from "../gmail/parse";
 import { providerFetch } from "../http";
-import { ProviderError, type MailAction, type MailProvider, type OutgoingMime, type ProviderContext, type TokenSet } from "../types";
+import {
+  ProviderError,
+  type Address,
+  type Invitation,
+  type InvitationDetails,
+  type InvitationRsvp,
+  type MailAction,
+  type MailProvider,
+  type OutgoingMime,
+  type ProviderContext,
+  type TokenSet,
+} from "../types";
 import { mapLimit } from "../util";
 import {
   ATTACHMENT_EXPAND,
@@ -23,6 +34,79 @@ const REQUIRED_SCOPES = ["Mail.ReadWrite", "Mail.Send"] as const;
  * keep their ids when Done moves them to Archive (design §4).
  */
 const IMMUTABLE_IDS = 'IdType="ImmutableId"';
+
+interface GraphRecipient {
+  emailAddress?: { name?: string; address?: string };
+}
+interface GraphDateTime {
+  dateTime: string;
+  timeZone?: string;
+}
+/** An event on the owner's calendar, as far as Clearbox reads it. Times come back in UTC by default. */
+interface GraphEvent {
+  id: string;
+  iCalUId?: string;
+  subject?: string;
+  start: GraphDateTime;
+  end: GraphDateTime;
+  isAllDay?: boolean;
+  isCancelled?: boolean;
+  location?: { displayName?: string };
+  onlineMeeting?: { joinUrl?: string } | null;
+  organizer?: GraphRecipient;
+  attendees?: GraphRecipient[];
+  responseStatus?: { response?: string };
+}
+interface GraphEventMessage {
+  meetingMessageType?: string;
+  from?: GraphRecipient;
+  event?: GraphEvent | null;
+}
+
+const GRAPH_RSVP: Record<string, InvitationRsvp> = {
+  accepted: "accepted",
+  organizer: "accepted",
+  tentativelyAccepted: "tentative",
+  declined: "declined",
+};
+const RSVP_ACTION: Record<Exclude<InvitationRsvp, "needs_action">, string> = {
+  accepted: "accept",
+  tentative: "tentativelyAccept",
+  declined: "decline",
+};
+
+const person = (r: GraphRecipient | undefined): Address | null =>
+  r?.emailAddress?.address
+    ? { email: r.emailAddress.address.toLowerCase(), ...(r.emailAddress.name ? { name: r.emailAddress.name } : {}) }
+    : null;
+
+/** Graph writes "2026-12-30T10:00:00.0000000" in UTC; an all-day event keeps its date at midnight UTC. */
+function fromGraphTime(t: GraphDateTime, allDay: boolean): Date {
+  if (allDay) return new Date(`${t.dateTime.slice(0, 10)}T00:00:00Z`);
+  const trimmed = t.dateTime.replace(/(\.\d{3})\d+/, "$1");
+  return new Date(/(Z|[+-]\d{2}:\d{2})$/.test(trimmed) ? trimmed : `${trimmed}Z`);
+}
+
+/** A time for Graph, in UTC without a zone suffix. */
+const toGraphTime = (d: Date, allDay: boolean): GraphDateTime => ({
+  dateTime: allDay ? `${d.toISOString().slice(0, 10)}T00:00:00` : d.toISOString().slice(0, 19),
+  timeZone: "UTC",
+});
+
+function detailsOf(e: GraphEvent, fallbackOrganizer: Address | null): InvitationDetails {
+  const allDay = e.isAllDay === true;
+  const location = e.location?.displayName?.trim();
+  return {
+    title: e.subject?.trim() || "(no title)",
+    start: fromGraphTime(e.start, allDay),
+    end: fromGraphTime(e.end, allDay),
+    allDay,
+    ...(location ? { location } : {}),
+    ...(e.onlineMeeting?.joinUrl ? { joinUrl: e.onlineMeeting.joinUrl } : {}),
+    organizer: person(e.organizer) ?? fallbackOrganizer ?? { email: "" },
+    attendees: (e.attendees ?? []).flatMap((a) => person(a) ?? []),
+  };
+}
 
 /** Folders whose changes sync follows. Drafts stay out, as they do on Gmail. */
 const TRACKED_FOLDERS: readonly WellKnownFolder[] = ["inbox", "archive", "junkemail", "sentitems", "deleteditems"];
@@ -163,7 +247,7 @@ export function createOutlookProvider(options: OutlookProviderOptions): MailProv
     ctx: ProviderContext | { getAccessToken(): Promise<string>; signal?: AbortSignal },
     label: string,
     target: string,
-    init: { method?: string; query?: Record<string, string>; body?: unknown; prefer?: string[] } = {},
+    init: { method?: string; query?: Record<string, string>; body?: unknown; prefer?: string[]; calendar?: boolean } = {},
   ): Promise<T> {
     let url: URL;
     if (target.startsWith("https://")) {
@@ -184,7 +268,7 @@ export function createOutlookProvider(options: OutlookProviderOptions): MailProv
       },
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
       signal: ctx.signal,
-    });
+    }, { forbiddenIsNotRevoked: init.calendar === true });
     const text = await res.text();
     return (text ? JSON.parse(text) : {}) as T;
   }
@@ -543,5 +627,50 @@ export function createOutlookProvider(options: OutlookProviderOptions): MailProv
     },
 
     sendDraft,
+
+    /** An eventMessage, with the event Outlook put on the owner's calendar. */
+    async getInvitation(ctx, providerMessageId): Promise<Invitation | null> {
+      const m = await api<GraphEventMessage>(ctx, "messages.get", `/me/messages/${encodeURIComponent(providerMessageId)}`, {
+        query: { $expand: "microsoft.graph.eventMessage/event" },
+      });
+      const event = m.event ?? null;
+      if (m.meetingMessageType === "meetingCancelled" || (m.meetingMessageType === "meetingRequest" && event?.isCancelled)) {
+        return { kind: "cancel", ...(event?.iCalUId ? { icalUid: event.iCalUId } : {}), ...(event ? { details: detailsOf(event, person(m.from)) } : {}) };
+      }
+      // Responses to the owner's own invitations, and messages that aren't invitations.
+      if (m.meetingMessageType !== "meetingRequest" || !event?.iCalUId) return null;
+      return {
+        kind: "request",
+        icalUid: event.iCalUId,
+        rsvp: GRAPH_RSVP[event.responseStatus?.response ?? ""] ?? "needs_action",
+        providerEventId: event.id,
+        ...detailsOf(event, person(m.from)),
+      };
+    },
+
+    /** accept, tentativelyAccept or decline, with the response sent to the organizer. */
+    async rsvp(ctx, { providerEventId }, value) {
+      if (!providerEventId) throw new ProviderError("not-found", "outlook events: the invitation isn't on the calendar");
+      await api(ctx, `events.${RSVP_ACTION[value]}`, `/me/events/${encodeURIComponent(providerEventId)}/${RSVP_ACTION[value]}`, {
+        body: { sendResponse: true },
+        calendar: true,
+      });
+    },
+
+    /** Graph has no documented lookup by iCalendar UID, so `icalUid` isn't used: an invitation is on the calendar already. */
+    async addEvent(ctx, e) {
+      const end = e.end.getTime() > e.start.getTime() ? e.end : new Date(e.start.getTime() + (e.allDay ? 86_400_000 : 1_800_000));
+      const created = await api<{ id: string }>(ctx, "events.create", "/me/events", {
+        body: {
+          subject: e.title,
+          start: toGraphTime(e.start, e.allDay),
+          end: toGraphTime(end, e.allDay),
+          isAllDay: e.allDay,
+          ...(e.location ? { location: { displayName: e.location } } : {}),
+        },
+        calendar: true,
+      });
+      return { providerEventId: created.id };
+    },
   };
 }

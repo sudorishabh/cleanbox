@@ -1,4 +1,4 @@
-import { json, OWNER, type Folder, type MailboxModel, type ModelMessage, type Person } from "./model";
+import { json, OWNER, type Folder, type MailboxModel, type ModelEvent, type ModelMessage, type ModelRsvp, type Person } from "./model";
 
 const GRAPH = "https://graph.microsoft.com/v1.0";
 const WELL_KNOWN: Record<Folder, string> = {
@@ -13,6 +13,37 @@ const FOLDER_OF = Object.fromEntries(Object.entries(WELL_KNOWN).map(([k, v]) => 
 const folderId = (f: Folder) => `fid-${WELL_KNOWN[f]}`;
 
 const recipient = (p: Person) => ({ emailAddress: { name: p.name ?? p.email, address: p.email } });
+
+const GRAPH_RESPONSE: Record<ModelRsvp, string> = { needs_action: "notResponded", accepted: "accepted", tentative: "tentativelyAccepted", declined: "declined" };
+const ACTION_RSVP: Record<string, ModelRsvp> = { accept: "accepted", tentativelyAccept: "tentative", decline: "declined" };
+/** Graph's own format: UTC, seven fractional digits, no zone suffix. */
+const graphTime = (d: Date) => ({ dateTime: d.toISOString().replace("Z", "").replace(/\.(\d{3})$/, ".$10000"), timeZone: "UTC" });
+
+const toGraphEvent = (e: ModelEvent) => ({
+  id: e.id,
+  iCalUId: e.uid,
+  subject: e.title,
+  start: graphTime(e.start),
+  end: graphTime(e.end),
+  isAllDay: e.allDay,
+  isCancelled: e.cancelled,
+  location: { displayName: e.location ?? "" },
+  onlineMeeting: null,
+  organizer: recipient(e.organizer),
+  attendees: e.attendees.map((p) => ({ ...recipient(p), type: "required" })),
+  responseStatus: { response: GRAPH_RESPONSE[e.response] },
+});
+
+/** Invitations are eventMessages; with $expand, the event on the owner's calendar comes along. */
+function eventFields(model: MailboxModel, m: ModelMessage, expand: boolean) {
+  if (!m.invite) return {};
+  const event = model.eventByUid(m.invite.uid);
+  return {
+    "@odata.type": "#microsoft.graph.eventMessage",
+    meetingMessageType: m.invite.method === "CANCEL" ? "meetingCancelled" : "meetingRequest",
+    ...(expand ? { event: event ? toGraphEvent(event) : null } : {}),
+  };
+}
 
 function toGraph(m: ModelMessage, withBody = false) {
   return {
@@ -108,7 +139,7 @@ export function fakeGraph(model: MailboxModel) {
         nextLink = next.toString();
       }
       return json({
-        value: page.map((m) => toGraph(m)),
+        value: page.map((m) => ({ ...toGraph(m), ...eventFields(model, m, false) })),
         ...(nextLink ? { "@odata.nextLink": nextLink } : {}),
         ...(q("$count") === "true" ? { "@odata.count": found.length } : {}),
       });
@@ -133,7 +164,10 @@ export function fakeGraph(model: MailboxModel) {
       const m = model.messages.get(decodeURIComponent(message[1]!));
       if (!m) return json({ error: { code: "ErrorItemNotFound" } }, 404);
       const action = message[2];
-      if (!action && method === "GET") return json(toGraph(m, (q("$select") ?? "").includes("body")));
+      if (!action && method === "GET") {
+        const expand = (q("$expand") ?? "").includes("microsoft.graph.eventMessage/event");
+        return json({ ...toGraph(m, (q("$select") ?? "").includes("body")), ...eventFields(model, m, expand) });
+      }
       if (!action && method === "DELETE") {
         model.remove(m.id);
         return new Response(null, { status: 204 });
@@ -172,6 +206,32 @@ export function fakeGraph(model: MailboxModel) {
         model.update(m.id, (x) => (x.folder = "sent"));
         return new Response(null, { status: 202 });
       }
+    }
+
+    const eventAction = /^\/me\/events\/([^/]+)\/(accept|tentativelyAccept|decline)$/.exec(path);
+    if (method === "POST" && eventAction) {
+      const e = model.events.get(decodeURIComponent(eventAction[1]!));
+      if (!e) return json({ error: { code: "ErrorItemNotFound" } }, 404);
+      e.response = ACTION_RSVP[eventAction[2]!]!;
+      if (body.sendResponse !== false) e.responsesSent++;
+      return new Response(null, { status: 202 });
+    }
+    if (method === "POST" && path === "/me/events") {
+      const start = body.start as { dateTime: string; timeZone: string };
+      const end = body.end as { dateTime: string; timeZone: string };
+      if (start.timeZone !== "UTC" || end.timeZone !== "UTC") return json({ error: { code: "fake graph: UTC only" } }, 400);
+      const e = model.addEvent({
+        uid: model.nextId("graph-uid-"),
+        title: String(body.subject),
+        start: new Date(`${start.dateTime}Z`),
+        end: new Date(`${end.dateTime}Z`),
+        allDay: body.isAllDay === true,
+        ...((body.location as { displayName?: string } | undefined)?.displayName ? { location: (body.location as { displayName: string }).displayName } : {}),
+        organizer: OWNER,
+        attendees: [],
+        response: "accepted",
+      });
+      return json(toGraphEvent(e), 201);
     }
 
     if (path === "/subscriptions" && method === "POST") {

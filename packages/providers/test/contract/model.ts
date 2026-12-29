@@ -28,6 +28,28 @@ export interface ModelMessage {
   /** RFC 5322 Message-ID, without angle brackets. */
   messageId: string;
   inReplyTo?: string;
+  /** A calendar invitation (or its cancellation) for the event with this UID. */
+  invite?: { uid: string; method: "REQUEST" | "CANCEL"; asAttachment?: boolean };
+}
+
+export type ModelRsvp = "needs_action" | "accepted" | "tentative" | "declined";
+
+/** An event on the owner's calendar. Both providers put invitations there on arrival. */
+export interface ModelEvent {
+  id: string;
+  uid: string;
+  title: string;
+  start: Date;
+  end: Date;
+  allDay: boolean;
+  location?: string;
+  organizer: Person;
+  attendees: Person[];
+  /** The owner's answer. */
+  response: ModelRsvp;
+  cancelled: boolean;
+  /** Answers sent to the organizer. */
+  responsesSent: number;
 }
 
 interface Change {
@@ -43,6 +65,8 @@ export const DAY = 86_400_000;
 
 export class MailboxModel {
   readonly messages = new Map<string, ModelMessage>();
+  /** The owner's primary calendar, by event id. */
+  readonly events = new Map<string, ModelEvent>();
   readonly now = new Date("2026-12-29T10:00:00Z");
   version = 100;
   /** History older than this is gone: Gmail answers 404, Graph 410. */
@@ -93,6 +117,34 @@ export class MailboxModel {
     if (!m) return;
     this.messages.delete(id);
     this.record(m, m.folder, undefined);
+  }
+
+  eventByUid(uid: string) {
+    return [...this.events.values()].find((e) => e.uid === uid);
+  }
+
+  addEvent(fields: Omit<ModelEvent, "id" | "response" | "cancelled" | "responsesSent"> & Partial<ModelEvent>): ModelEvent {
+    const e: ModelEvent = { id: this.nextId("ev-"), response: "needs_action", cancelled: false, responsesSent: 0, ...fields };
+    this.events.set(e.id, e);
+    return e;
+  }
+
+  /** An invitation arrives: the message, and the event the provider puts on the calendar. */
+  invite(
+    message: Partial<ModelMessage> & Pick<ModelMessage, "thread" | "subject">,
+    event: Omit<ModelEvent, "id" | "response" | "cancelled" | "responsesSent" | "uid" | "title">,
+    uid: string,
+    method: "REQUEST" | "CANCEL" = "REQUEST",
+  ): ModelMessage {
+    const existing = this.eventByUid(uid);
+    if (method === "CANCEL") {
+      if (existing) existing.cancelled = true;
+    } else if (existing) {
+      Object.assign(existing, event, { title: message.subject });
+    } else {
+      this.addEvent({ ...event, uid, title: message.subject });
+    }
+    return this.add({ folder: "inbox", from: event.organizer, to: [OWNER], ...message, invite: { ...message.invite, uid, method } });
   }
 
   thread(thread: string) {

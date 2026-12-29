@@ -1,5 +1,5 @@
 import { schema } from "@clearbox/db";
-import { getBodies, mailboxContext, markDisconnected, type ActionQueue, type MailboxRow } from "@clearbox/mail";
+import { getBodies, mailboxContext, markDisconnected, recheckThreads, type ActionQueue, type MailboxRow } from "@clearbox/mail";
 import { ProviderError } from "@clearbox/providers";
 import { ACTION_STATUSES, EMAIL_TYPES, PRIORITY_LEVELS } from "@clearbox/shared";
 import { and, eq, inArray, ne } from "drizzle-orm";
@@ -137,14 +137,16 @@ export async function threadRoutes(app: FastifyInstance, opts: { providers: Mail
     }
     // Without the provider, each message shows its stored preview.
     bodies ??= new Map(messages.map((m) => [m.id, reader.messagePreview(m)]));
-    const items = await reader.actionItemsOf([id]);
-    return reader.toThread(row.t, row.c, messages, bodies, items.get(id));
+    const extras = await reader.extrasOf([id]);
+    return reader.toThread(row.t, row.c, messages, bodies, extras.get(id));
   });
 
   app.patch("/threads", { preHandler: requireSession }, async (request) => {
     const { ids, patch } = PatchBody.parse(request.body);
     const userId = request.session!.userId;
     const changed = await applyThreadPatch(db, redis, userId, ids, patch);
+    // A snooze or a status set by hand changes when the thread's timers fire.
+    await recheckThreads(db, changed.ids, new Date());
     await sendToProvider(redis, opts.actionQueue, changed.jobs);
     return reader.byIds(userId, changed.ids);
   });
@@ -167,6 +169,7 @@ export async function threadRoutes(app: FastifyInstance, opts: { providers: Mail
         .set({ unsure: false, confidence: 1, source: "user", reason: "You chose this category." })
         .where(eq(schema.classifications.threadId, id));
     }
+    await recheckThreads(db, [id], new Date());
     await recordCorrection(db, userId, id, correction);
     await sendToProvider(redis, opts.actionQueue, changed.jobs);
     const [thread] = await reader.byIds(userId, [id]);
@@ -194,6 +197,7 @@ export async function threadRoutes(app: FastifyInstance, opts: { providers: Mail
   app.post("/threads/restore", { preHandler: requireSession }, async (request) => {
     const { ids } = RestoreBody.parse(request.body);
     const { restored, jobs } = await restoreThreads(db, redis, request.session!.userId, ids);
+    await recheckThreads(db, restored, new Date());
     await sendToProvider(redis, opts.actionQueue, jobs);
     return { restored };
   });

@@ -11,11 +11,10 @@ import {
 import { schema, type Database } from "@clearbox/db";
 import {
   detectStatus,
+  nextStatusChangeAt,
   toEmailType,
-  type ActionStatus,
   type EmailType,
   type PriorityLevel,
-  type ResponseExpectation,
 } from "@clearbox/shared";
 import { decryptField, fieldAad, type KeyRing } from "@clearbox/shared/crypto";
 import { and, asc, desc, eq, gte, sql } from "drizzle-orm";
@@ -23,8 +22,10 @@ import type { Redis } from "ioredis";
 import { getBodies } from "./bodies";
 import { adjustPriority } from "./classify";
 import { publishEvent } from "./events";
+import { openFollowUps } from "./follow-ups";
 import type { SyncDeps } from "./sync";
 import { loadMailbox } from "./sync";
+import { statusInputOf } from "./timers";
 import { validZone } from "./zone";
 
 export interface ClassifyDeps extends SyncDeps {
@@ -60,8 +61,6 @@ const LIMIT_REASON = "Sorted without AI: today's AI limit is reached.";
 const UNSURE_REASON = "Clearbox couldn't sort this one with confidence.";
 
 type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
-type ThreadRow = typeof schema.threads.$inferSelect;
-type ClassificationRow = typeof schema.classifications.$inferSelect;
 
 const utcDay = (d: Date) => d.toISOString().slice(0, 10);
 
@@ -167,22 +166,6 @@ async function repliesTo(db: Database, userId: string, email: string, now: Date)
   return row?.n ?? 0;
 }
 
-function statusFor(thread: ThreadRow, c: ClassificationRow, expectation: ResponseExpectation, followUpDays: number, now: Date): ActionStatus {
-  return detectStatus({
-    inInbox: thread.inInbox,
-    doneAt: thread.doneAt,
-    providerSpam: thread.providerSpam,
-    snoozedUntil: thread.snoozedUntil,
-    now,
-    lastMessageFromMe: thread.lastMessageFromMe,
-    lastMessageAt: thread.lastMessageAt,
-    responseExpectation: expectation,
-    followUpDays,
-    userStatusOverride:
-      c.statusOverride && c.statusOverrideAt ? { status: c.statusOverride as ActionStatus, setAt: c.statusOverrideAt } : null,
-  });
-}
-
 async function lastMessageId(tx: Tx | Database, threadId: string): Promise<string | undefined> {
   const [row] = await tx
     .select({ id: schema.messages.id })
@@ -237,10 +220,19 @@ async function applyAnswer(
       ? adjustPriority(out.priority, { vipSender: false, dueWithin48h, repliesToSender: replies })
       : { level: c.priorityLevel as PriorityLevel, score: c.priorityScore, reasons: c.priorityReasons };
 
+    const followUp = (await openFollowUps(tx, [job.threadId])).get(job.threadId);
+    const statusInput = statusInputOf(
+      thread,
+      { ...c, responseExpectation: out.response_expectation },
+      followUp?.dueAt ?? null,
+      switches.followUpDays,
+      now,
+    );
     await tx
       .update(schema.classifications)
       .set({
-        status: statusFor(thread, c, out.response_expectation, switches.followUpDays, now),
+        status: detectStatus(statusInput),
+        nextCheckAt: nextStatusChangeAt(statusInput),
         type,
         responseExpectation: out.response_expectation,
         ...(c.userLockedPriority ? {} : { priorityLevel: priority.level, priorityScore: priority.score, priorityReasons: priority.reasons }),
@@ -268,7 +260,13 @@ async function applyAnswer(
       );
     }
     await tx.delete(schema.meetings).where(and(eq(schema.meetings.threadId, job.threadId), eq(schema.meetings.source, "ai")));
-    if (switches.meetingExtraction && out.meeting && (type === "meeting" || type === "event")) {
+    // An invitation's own details are better than what the model reads from the text.
+    const [fromInvitation] = await tx
+      .select({ id: schema.meetings.id })
+      .from(schema.meetings)
+      .where(and(eq(schema.meetings.threadId, job.threadId), eq(schema.meetings.source, "ical")))
+      .limit(1);
+    if (switches.meetingExtraction && !fromInvitation && out.meeting && (type === "meeting" || type === "event")) {
       const [last] = await tx
         .select()
         .from(schema.messages)

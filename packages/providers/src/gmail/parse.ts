@@ -20,7 +20,7 @@ export interface GmailMessage {
   payload?: GmailPart;
 }
 
-const header = (part: GmailPart | undefined, name: string) => find(part?.headers, name);
+export const header = (part: GmailPart | undefined, name: string) => find(part?.headers, name);
 
 /** Splits an address list on commas outside quotes and angle brackets. */
 function splitAddresses(value: string): string[] {
@@ -155,7 +155,15 @@ export function htmlToText(html: string): string {
   }).trim();
 }
 
+/** Where a message's invitation is: inline data, or an attachment to fetch. Null without one. */
+export function calendarPart(payload: GmailPart | undefined): { data?: string; attachmentId?: string } | null {
+  const part = [...walk(payload)].find((p) => isCalendar(p) && (p.body?.data || p.body?.attachmentId));
+  return part ? { data: part.body?.data, attachmentId: part.body?.attachmentId } : null;
+}
+
 /** The readable text of a full Gmail message: text/plain if present, else converted HTML. */
+export const decodePart = (data: string) => decodeBase64Url(data);
+
 export function extractBody(payload: GmailPart | undefined): { text: string; calendarIcs?: string } {
   const parts = [...walk(payload)].filter((p) => !p.filename || isCalendar(p));
   const plain = parts.find((p) => p.mimeType?.toLowerCase() === "text/plain" && p.body?.data);

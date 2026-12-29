@@ -16,7 +16,14 @@ const RATE_LIMIT_REASONS = /rateLimitExceeded|userRateLimitExceeded|quotaExceede
  * Fetches and maps failures onto ProviderError. The error message names the endpoint
  * and status only: provider error bodies are read for a reason code, never copied.
  */
-export async function providerFetch(doFetch: typeof fetch, label: string, url: string, init: RequestInit = {}) {
+export async function providerFetch(
+  doFetch: typeof fetch,
+  label: string,
+  url: string,
+  init: RequestInit = {},
+  /** Calendar calls: a 403 means this call isn't allowed, not that mail access was revoked. */
+  options: { forbiddenIsNotRevoked?: boolean } = {},
+) {
   let res: Response;
   try {
     res = await doFetch(url, init);
@@ -32,6 +39,7 @@ export async function providerFetch(doFetch: typeof fetch, label: string, url: s
   if (status === 429 || (status === 403 && RATE_LIMIT_REASONS.test(body))) {
     throw new ProviderError("rate-limited", `${label}: ${status}`, wait);
   }
+  if (status === 403 && options.forbiddenIsNotRevoked) throw new ProviderError("forbidden", `${label}: 403`);
   if (status === 401 || status === 403) throw new ProviderError("auth-revoked", `${label}: ${status}`);
   if (status === 410 || /syncStateNotFound/i.test(body)) throw new ProviderError("cursor-expired", `${label}: ${status}`);
   if (status === 404) throw new ProviderError("not-found", `${label}: 404`);

@@ -1,8 +1,18 @@
 import { providerFetch } from "../http";
 import { buildRawMessage } from "../mime";
 import { mapLimit } from "../util";
-import { ProviderError, type MailAction, type MailProvider, type ProviderContext, type SentMessage, type TokenSet } from "../types";
-import { extractBody, toMessageMeta, type GmailMessage } from "./parse";
+import { parseIcs } from "../ics";
+import {
+  ProviderError,
+  type Invitation,
+  type InvitationRsvp,
+  type MailAction,
+  type MailProvider,
+  type ProviderContext,
+  type SentMessage,
+  type TokenSet,
+} from "../types";
+import { calendarPart, decodePart, extractBody, header, parseAddressList, toMessageMeta, type GmailMessage } from "./parse";
 
 const AUTHORIZE_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
@@ -26,6 +36,25 @@ const REQUIRED_SCOPES = ["https://www.googleapis.com/auth/gmail.modify"] as cons
 const PART = "mimeType,filename,headers,body/size,body/attachmentId";
 const nest = (depth: number): string => (depth === 0 ? PART : `${PART},parts(${nest(depth - 1)})`);
 export const THREAD_FIELDS = `messages(id,threadId,labelIds,snippet,internalDate,payload(${nest(4)}))`;
+
+const CALENDAR_EVENTS = "https://www.googleapis.com/calendar/v3/calendars/primary/events";
+
+/** An event on the owner's Google Calendar, as far as Clearbox reads it. */
+interface GoogleEvent {
+  id: string;
+  status?: string;
+  attendees?: { email: string; self?: boolean; responseStatus?: string }[];
+}
+
+const GOOGLE_RESPONSE: Record<Exclude<InvitationRsvp, "needs_action">, string> = {
+  accepted: "accepted",
+  tentative: "tentative",
+  declined: "declined",
+};
+const PARTSTAT_RSVP: Record<string, InvitationRsvp> = { ACCEPTED: "accepted", TENTATIVE: "tentative", DECLINED: "declined" };
+
+/** An all-day date in Google's form (yyyy-mm-dd), from midnight UTC. */
+const ymd = (d: Date) => d.toISOString().slice(0, 10);
 
 /** History pages read per poll; a mailbox further behind than this resyncs instead. */
 const MAX_HISTORY_PAGES = 20;
@@ -156,6 +185,43 @@ export function createGmailProvider(options: GmailProviderOptions): MailProvider
   }
 
   const sent = (m: { id: string; threadId: string }): SentMessage => ({ providerMessageId: m.id, providerThreadId: m.threadId });
+
+  /** Google Calendar, primary calendar. A 403 there is "forbidden", so a calendar problem never disconnects mail. */
+  async function calendar<T>(
+    ctx: ProviderContext,
+    label: string,
+    method: "GET" | "POST" | "PATCH",
+    path: string,
+    query: Record<string, string> = {},
+    body?: unknown,
+  ): Promise<T> {
+    const url = new URL(`${CALENDAR_EVENTS}${path}`);
+    for (const [k, v] of Object.entries(query)) url.searchParams.set(k, v);
+    const res = await providerFetch(
+      doFetch,
+      `calendar ${label}`,
+      url.toString(),
+      {
+        method,
+        headers: {
+          authorization: `Bearer ${await ctx.getAccessToken()}`,
+          accept: "application/json",
+          ...(body === undefined ? {} : { "content-type": "application/json" }),
+        },
+        body: body === undefined ? undefined : JSON.stringify(body),
+        signal: ctx.signal,
+      },
+      { forbiddenIsNotRevoked: true },
+    );
+    const text = await res.text();
+    return (text ? JSON.parse(text) : {}) as T;
+  }
+
+  /** The owner's copy of an event, found by its iCalendar UID. */
+  async function findEvent(ctx: ProviderContext, icalUid: string): Promise<GoogleEvent | undefined> {
+    const res = await calendar<{ items?: GoogleEvent[] }>(ctx, "events.list", "GET", "", { iCalUID: icalUid, maxResults: "5" });
+    return res.items?.find((e) => e.status !== "cancelled");
+  }
 
   return {
     provider: "gmail",
@@ -337,6 +403,75 @@ export function createGmailProvider(options: GmailProviderOptions): MailProvider
     async sendDraft(ctx, providerDraftId) {
       const res = await api<{ id: string; threadId: string }>(ctx, "drafts.send", "/drafts/send", {}, { id: providerDraftId });
       return sent(res);
+    },
+
+    /** Reads the message's text/calendar part, inline or as an attachment; the file is never kept. */
+    async getInvitation(ctx, providerMessageId, owner): Promise<Invitation | null> {
+      const id = encodeURIComponent(providerMessageId);
+      const message = await api<GmailMessage>(ctx, "messages.get", `/messages/${id}`, { format: "full" });
+      const part = calendarPart(message.payload);
+      if (!part) return null;
+      const data =
+        part.data ??
+        (await api<{ data?: string }>(ctx, "attachments.get", `/messages/${id}/attachments/${encodeURIComponent(part.attachmentId!)}`)).data;
+      const ics = data ? parseIcs(decodePart(data)) : null;
+      // A REPLY or COUNTER is someone answering the owner's own invitation.
+      if (!ics || !["REQUEST", "PUBLISH", "CANCEL"].includes(ics.method)) return null;
+
+      const sender = parseAddressList(header(message.payload, "From"))[0];
+      const details = {
+        title: ics.title,
+        start: ics.start,
+        end: ics.end,
+        allDay: ics.allDay,
+        ...(ics.location ? { location: ics.location } : {}),
+        ...(ics.joinUrl ? { joinUrl: ics.joinUrl } : {}),
+        organizer: ics.organizer ? { email: ics.organizer.email, ...(ics.organizer.name ? { name: ics.organizer.name } : {}) } : (sender ?? { email: "" }),
+        attendees: ics.attendees.map((a) => ({ email: a.email, ...(a.name ? { name: a.name } : {}) })),
+      };
+      if (ics.cancelled) return { kind: "cancel", icalUid: ics.uid, details };
+
+      const me = ics.attendees.find((a) => a.email === owner.toLowerCase());
+      let providerEventId: string | undefined;
+      try {
+        providerEventId = (await findEvent(ctx, ics.uid))?.id;
+      } catch (error) {
+        // Calendar access isn't needed to show the invitation.
+        if (!(error instanceof ProviderError) || !["forbidden", "not-found", "invalid-request"].includes(error.code)) throw error;
+      }
+      return {
+        kind: "request",
+        icalUid: ics.uid,
+        rsvp: PARTSTAT_RSVP[me?.partstat ?? ""] ?? "needs_action",
+        ...(providerEventId ? { providerEventId } : {}),
+        ...details,
+      };
+    },
+
+    /** Sets only the owner's response (attendeesOmitted), and Google tells the organizer. */
+    async rsvp(ctx, { icalUid, owner }, value) {
+      const event = await findEvent(ctx, icalUid);
+      if (!event) throw new ProviderError("not-found", "calendar events.list: the invitation isn't on the calendar");
+      const self = event.attendees?.find((a) => a.self)?.email ?? owner;
+      await calendar(ctx, "events.patch", "PATCH", `/${encodeURIComponent(event.id)}`, { sendUpdates: "all" }, {
+        attendeesOmitted: true,
+        attendees: [{ email: self, responseStatus: GOOGLE_RESPONSE[value] }],
+      });
+    },
+
+    async addEvent(ctx, e) {
+      if (e.icalUid) {
+        const existing = await findEvent(ctx, e.icalUid);
+        if (existing) return { providerEventId: existing.id };
+      }
+      const end = e.end.getTime() > e.start.getTime() ? e.end : new Date(e.start.getTime() + (e.allDay ? 86_400_000 : 1_800_000));
+      const created = await calendar<{ id: string }>(ctx, "events.insert", "POST", "", { sendUpdates: "none" }, {
+        summary: e.title,
+        ...(e.location ? { location: e.location } : {}),
+        start: e.allDay ? { date: ymd(e.start) } : { dateTime: e.start.toISOString() },
+        end: e.allDay ? { date: ymd(end) } : { dateTime: end.toISOString() },
+      });
+      return { providerEventId: created.id };
     },
   };
 }

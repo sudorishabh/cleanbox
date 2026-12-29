@@ -1,4 +1,5 @@
 import {
+  draftNudge,
   draftReply,
   greetingFor,
   parseSearch,
@@ -208,6 +209,24 @@ export async function threadDraftReply(deps: AssistDeps, userId: string, threadI
   const thread = await loadThread(deps, userId, threadId, 3);
   const user = await featureUser(deps.db, userId);
   return settle(deps, userId, now, "draft", await draftReply(deps.llm, strong(deps.ai), user, thread.input, tone));
+}
+
+/**
+ * A drafted nudge for a follow-up that's due or pending: the user reviews it in the
+ * composer. Not kept or cached.
+ */
+export async function followUpNudge(deps: AssistDeps, userId: string, followUpId: string, tone: ReplyTone): Promise<string> {
+  const now = nowOf(deps);
+  const [followUp] = await deps.db
+    .select({ threadId: schema.followUps.threadId, waitingOn: schema.followUps.waitingOn })
+    .from(schema.followUps)
+    .where(and(eq(schema.followUps.id, followUpId), eq(schema.followUps.userId, userId), ne(schema.followUps.state, "resolved")));
+  if (!followUp) throw new AssistError("not_found", "That follow-up isn't open any more.");
+  await underLimit(deps, userId, now);
+  const thread = await loadThread(deps, userId, followUp.threadId, 3);
+  const user = await featureUser(deps.db, userId);
+  const result = await draftNudge(deps.llm, strong(deps.ai), user, thread.input, { tone, waitingOn: followUp.waitingOn.name });
+  return settle(deps, userId, now, "nudge", result);
 }
 
 /** The composer's rewrite tools. The text is the user's own and is not kept. */

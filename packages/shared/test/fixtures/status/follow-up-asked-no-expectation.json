@@ -1,0 +1,18 @@
+{
+  "name": "follow-up-asked-no-expectation",
+  "rule": 5,
+  "description": "The user asked for a reminder on a message nobody seemed expected to answer",
+  "now": "2026-12-28T12:00:00Z",
+  "followUpDays": 3,
+  "responseExpectation": "none",
+  "thread": {
+    "inInbox": true,
+    "providerSpam": false,
+    "doneAt": null,
+    "snoozedUntil": null,
+    "statusOverride": null,
+    "followUpDueAt": "2026-12-28T11:00:00.000Z",
+    "messages": [{ "fromMe": true, "at": "2026-12-25T11:00:00.000Z" }]
+  },
+  "expected": "follow_up_due"
+}

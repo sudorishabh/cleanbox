@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { format } from "date-fns";
-import { CalendarCheck, CalendarPlus, Clock, MapPin, Video } from "lucide-react";
+import { CalendarCheck, CalendarDays, CalendarPlus, Clock, MapPin, Video } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { AiBadge } from "@/components/common/ai";
@@ -18,7 +18,11 @@ function when(m: Meeting) {
   return `${format(start, "EEEE, MMM d · h:mm")} – ${format(new Date(m.end), "h:mm a")}`;
 }
 
-/** A meeting or event the AI pulled out of the email. */
+const failure = (e: unknown) => (e instanceof Error ? e.message : "Try again.");
+
+const KIND_LABEL = { meeting: "Meeting", deadline: "Deadline", event: "Event" } as const;
+
+/** A meeting from a calendar invitation, or a meeting, event or deadline the AI found in the email. */
 export function MeetingCard({
   meeting: initial,
   onChange,
@@ -34,24 +38,43 @@ export function MeetingCard({
     onChange?.(next);
   };
   const canceled = meeting.change === "cancellation";
+  // Sample meetings leave `invitation` out; only an invitation can be answered.
+  const answerable = meeting.kind === "meeting" && meeting.invitation !== false;
 
   async function addToCalendar() {
     setBusy(true);
-    setMeeting(await calendarService.addToCalendar(meeting.id));
-    setBusy(false);
-    toast.success("Added to calendar", { description: meeting.title });
+    try {
+      setMeeting(await calendarService.addToCalendar(meeting.id));
+      toast.success("Added to calendar", { description: meeting.title });
+    } catch (e) {
+      toast.error("Not added to your calendar", { description: failure(e) });
+    } finally {
+      setBusy(false);
+    }
   }
 
-  async function rsvp(value: Rsvp) {
+  async function rsvp(value: Exclude<Rsvp, "needs_action">) {
+    const before = meeting;
     setMeeting({ ...meeting, rsvp: value });
-    setMeeting(await calendarService.rsvp(meeting.id, value));
-    toast.success(`RSVP sent: ${RSVP_LABEL[value]}`);
+    try {
+      setMeeting(await calendarService.rsvp(meeting.id, value));
+      toast.success(`RSVP sent: ${RSVP_LABEL[value]}`);
+    } catch (e) {
+      setMeeting(before);
+      toast.error("Your answer wasn't sent", { description: failure(e) });
+    }
   }
 
   return (
-    <section aria-label="Detected meeting" className="rounded-lg border bg-card">
+    <section aria-label={meeting.invitation ? "Invitation" : "Detected meeting"} className="rounded-lg border bg-card">
       <header className="flex items-center gap-2 border-b px-3.5 py-2">
-        <AiBadge label={meeting.kind === "meeting" ? "Meeting detected" : meeting.kind === "deadline" ? "Deadline detected" : "Event detected"} />
+        {meeting.invitation ? (
+          <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+            <CalendarDays aria-hidden className="size-3.5" /> Invitation
+          </span>
+        ) : (
+          <AiBadge label={`${KIND_LABEL[meeting.kind]} detected`} />
+        )}
         {meeting.change === "reschedule" && meeting.previousStart && (
           <span className="ml-auto text-xs text-amber-700 dark:text-amber-300">
             Moved from {format(new Date(meeting.previousStart), "EEE h:mm a")}
@@ -95,7 +118,7 @@ export function MeetingCard({
       </div>
       {!canceled && (
         <footer className="flex flex-wrap items-center gap-2 border-t px-3.5 py-2.5">
-          {meeting.kind === "meeting" && (
+          {answerable && (
             <div role="group" aria-label="RSVP" className="flex gap-1">
               {(["accepted", "tentative", "declined"] as const).map((v) => (
                 <Button

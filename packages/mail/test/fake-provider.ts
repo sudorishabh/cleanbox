@@ -1,6 +1,8 @@
 import {
   ProviderError,
   type ChangeSet,
+  type Invitation,
+  type NewEvent,
   type MailAction,
   type MailProvider,
   type MessageBody,
@@ -19,9 +21,24 @@ export function fakeProvider(threads: Record<string, ProviderMessageMeta[]>, bod
     sent: [] as OutgoingMime[],
     drafts: [] as OutgoingMime[],
     sentDrafts: [] as string[],
+    invitations: [] as string[],
+    rsvps: [] as { icalUid: string; providerEventId?: string; value: string }[],
+    events: [] as NewEvent[],
   };
   /** What getChanges returns next; tests set it. */
-  const state = { changes: { kind: "changes", providerThreadIds: [], nextCursor: "history-1" } as ChangeSet, missingDrafts: new Set<string>() };
+  const state = {
+    changes: { kind: "changes", providerThreadIds: [], nextCursor: "history-1" } as ChangeSet,
+    missingDrafts: new Set<string>(),
+    /** Invitations by provider message id; tests set them. */
+    invitations: new Map<string, Invitation>(),
+    /** What the next calendar call throws, once. */
+    calendarError: null as ProviderError | null,
+  };
+  const calendarCall = () => {
+    const error = state.calendarError;
+    state.calendarError = null;
+    if (error) throw error;
+  };
   const provider: MailProvider = {
     provider: "gmail",
     scopes: [],
@@ -74,6 +91,20 @@ export function fakeProvider(threads: Record<string, ProviderMessageMeta[]>, bod
       if (state.missingDrafts.has(draftId)) throw new ProviderError("not-found", "drafts.send returned 404");
       calls.sentDrafts.push(draftId);
       return { providerMessageId: `sent-${draftId}`, providerThreadId: `thread-${draftId}` };
+    },
+    async getInvitation(_ctx, id) {
+      calls.invitations.push(id);
+      calendarCall();
+      return state.invitations.get(id) ?? null;
+    },
+    async rsvp(_ctx, p, value) {
+      calendarCall();
+      calls.rsvps.push({ icalUid: p.icalUid, providerEventId: p.providerEventId, value });
+    },
+    async addEvent(_ctx, e) {
+      calendarCall();
+      calls.events.push(e);
+      return { providerEventId: `event-${calls.events.length}` };
     },
   };
   return { provider, calls, state };

@@ -16,11 +16,10 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { replyDraft } from "@/lib/compose";
+import { useNudge } from "@/hooks/use-nudge";
 import { BOARD_COLUMNS, type BoardColumn, type FollowUp, type Thread } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useSettingsStore } from "@/stores/settings-store";
-import { useUiStore } from "@/stores/ui-store";
 
 interface BoardCardProps {
   thread: Thread;
@@ -83,7 +82,7 @@ export function BoardCardBody({
   onMove,
   handle,
 }: BoardCardProps & { handle?: React.ReactNode }) {
-  const openComposer = useUiStore((s) => s.openComposer);
+  const { nudge, drafting } = useNudge();
   const done = column === "done";
 
   return (
@@ -109,21 +108,11 @@ export function BoardCardBody({
       <p className="mt-1.5 truncate text-xs text-muted-foreground">
         <CardContext thread={thread} column={column} followUp={followUp} />
       </p>
-      {column === "follow_up_due" && followUp?.suggestedNudge && (
+      {column === "follow_up_due" && followUp && (
         <div className="mt-2.5 flex items-center justify-between gap-2 border-t pt-2.5">
-          <AiBadge label="Nudge drafted" />
-          <Button
-            size="xs"
-            variant="outline"
-            onClick={() =>
-              openComposer({
-                ...replyDraft(thread, followUp.suggestedNudge ?? "", true),
-                mode: "nudge",
-                to: followUp.waitingOn.email,
-              })
-            }
-          >
-            <Send /> Review nudge
+          {followUp.suggestedNudge ? <AiBadge label="Nudge drafted" /> : <span />}
+          <Button size="xs" variant="outline" onClick={() => nudge(thread, followUp)} disabled={drafting === followUp.id}>
+            <Send /> {followUp.suggestedNudge ? "Review nudge" : drafting === followUp.id ? "Drafting…" : "Nudge"}
           </Button>
         </div>
       )}

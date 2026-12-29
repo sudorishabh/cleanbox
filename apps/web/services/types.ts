@@ -162,12 +162,14 @@ export interface AiService {
   getSmartReplies(threadId: ID, tone: ReplyTone): Promise<[string, string, string]>;
   draftReply(threadId: ID, tone: ReplyTone): Promise<string>;
   rewrite(text: string, mode: RewriteMode): Promise<string>;
+  /** A follow-up email for someone who hasn't replied, for the user to review. */
+  draftNudge(followUpId: ID, tone: ReplyTone): Promise<string>;
 }
 
 export interface CalendarService {
   getMeetings(range?: { from: string; to: string }): Promise<Meeting[]>;
   addToCalendar(id: ID): Promise<Meeting>;
-  rsvp(id: ID, value: Rsvp): Promise<Meeting>;
+  rsvp(id: ID, value: Exclude<Rsvp, "needs_action">): Promise<Meeting>;
 }
 
 export interface FollowUpService {

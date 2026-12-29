@@ -51,9 +51,12 @@ export {
   ACTION_JOB,
   CLASSIFY_ATTEMPTS,
   CLASSIFY_JOB,
+  INVITATION_ATTEMPTS,
+  INVITATION_JOB,
   classifyBackoff,
   createActionQueue,
   createClassifyQueue,
+  createInvitationQueue,
   createSendQueue,
   createSyncQueue,
   isPermanentSyncError,
@@ -64,6 +67,7 @@ export {
   syncBackoff,
   type ActionQueue,
   type ClassifyQueue,
+  type InvitationQueue,
   type SendQueue,
   type SyncQueue,
 } from "./queue";
@@ -82,6 +86,30 @@ export {
 } from "./send";
 export { notify, type NotificationKind } from "./notifications";
 export {
+  cancelFollowUp,
+  DEFAULT_FOLLOW_UP_DAYS,
+  followUpDaysFor,
+  listFollowUps,
+  openFollowUps,
+  setFollowUp,
+  toFollowUp,
+  type FollowUpRow,
+} from "./follow-ups";
+export {
+  addMeetingToCalendar,
+  INVITATION_MAX_AGE_DAYS,
+  listMeetings,
+  MeetingError,
+  MEETINGS_LIMIT,
+  rsvpMeeting,
+  runInvitationJob,
+  saveInvitation,
+  toMeeting,
+  type InvitationJob,
+  type InvitationRunResult,
+} from "./meetings";
+export { fireDueTimers, recheckThreads, statusInputOf, type TimerResult } from "./timers";
+export {
   GRAPH_LIFECYCLE_PATH,
   GRAPH_WEBHOOK_PATH,
   graphNotificationMailbox,
@@ -97,6 +125,7 @@ export {
   ASSIST_CACHE_TTL_SECONDS,
   briefingForUser,
   featureUser,
+  followUpNudge,
   parseSearchForUser,
   purgeBriefings,
   rewriteForUser,

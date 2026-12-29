@@ -1,4 +1,4 @@
-import { json, OWNER, type Folder, type MailboxModel, type ModelMessage, type Person } from "./model";
+import { json, OWNER, type Folder, type MailboxModel, type ModelMessage, type ModelRsvp, type Person } from "./model";
 
 const BASE = "/gmail/v1/users/me";
 const b64 = (s: string) => Buffer.from(s, "utf8").toString("base64url");
@@ -22,7 +22,35 @@ function folderOf(labels: Set<string>, outgoing: boolean): Folder {
   return outgoing ? "sent" : "archive";
 }
 
-function toGmail(m: ModelMessage, withBody = false) {
+const CALENDAR = "/calendar/v3/calendars/primary/events";
+const stamp = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+const day = (d: Date) => d.toISOString().slice(0, 10).replace(/-/g, "");
+const GOOGLE_STATUS: Record<ModelRsvp, string> = { needs_action: "needsAction", accepted: "accepted", tentative: "tentative", declined: "declined" };
+const FROM_GOOGLE = Object.fromEntries(Object.entries(GOOGLE_STATUS).map(([k, v]) => [v, k as ModelRsvp]));
+
+/** The text/calendar part an organizer's mail app writes: the event as sent, the owner not yet answered. */
+function icsOf(model: MailboxModel, m: ModelMessage): string {
+  const e = model.eventByUid(m.invite!.uid)!;
+  const when = (name: string, d: Date) => (e.allDay ? `${name};VALUE=DATE:${day(d)}` : `${name}:${stamp(d)}`);
+  const who = (p: Person, partstat: string) => `ATTENDEE;PARTSTAT=${partstat}${p.name ? `;CN=${p.name}` : ""}:mailto:${p.email}`;
+  return [
+    "BEGIN:VCALENDAR",
+    `METHOD:${m.invite!.method}`,
+    "BEGIN:VEVENT",
+    `UID:${e.uid}`,
+    when("DTSTART", e.start),
+    when("DTEND", e.end),
+    `SUMMARY:${e.title}`,
+    ...(e.location ? [`LOCATION:${e.location}`] : []),
+    `ORGANIZER${e.organizer.name ? `;CN=${e.organizer.name}` : ""}:mailto:${e.organizer.email}`,
+    ...e.attendees.map((p) => who(p, p.email === OWNER.email ? "NEEDS-ACTION" : "ACCEPTED")),
+    ...(m.invite!.method === "CANCEL" ? ["STATUS:CANCELLED"] : []),
+    "END:VEVENT",
+    "END:VCALENDAR",
+  ].join("\r\n");
+}
+
+function toGmail(model: MailboxModel, m: ModelMessage, withBody = false) {
   const headers = [
     { name: "From", value: format(m.from) },
     { name: "To", value: m.to.map(format).join(", ") },
@@ -36,8 +64,76 @@ function toGmail(m: ModelMessage, withBody = false) {
     labelIds: labelsOf(m),
     snippet: m.text.slice(0, 100),
     internalDate: String(m.date.getTime()),
-    payload: { mimeType: "text/plain", headers, body: withBody ? { size: m.text.length, data: b64(m.text) } : { size: m.text.length } },
+    payload: m.invite ? withInvite(model, m, headers, withBody) : { mimeType: "text/plain", headers, body: textBody(m, withBody) },
   };
+}
+
+const textBody = (m: ModelMessage, withBody: boolean) => (withBody ? { size: m.text.length, data: b64(m.text) } : { size: m.text.length });
+
+/** An invitation: the text, then the calendar inline or as an invite.ics attachment. */
+function withInvite(model: MailboxModel, m: ModelMessage, headers: { name: string; value: string }[], withBody: boolean) {
+  const ics = icsOf(model, m);
+  const calendar = m.invite!.asAttachment
+    ? { mimeType: "application/ics", filename: "invite.ics", headers: [], body: { size: ics.length, attachmentId: `att-${m.id}` } }
+    : { mimeType: "text/calendar", filename: "", headers: [], body: withBody ? { size: ics.length, data: b64(ics) } : { size: ics.length } };
+  return {
+    mimeType: "multipart/mixed",
+    headers,
+    body: { size: 0 },
+    parts: [{ mimeType: "text/plain", filename: "", headers: [], body: textBody(m, withBody) }, calendar],
+  };
+}
+
+/** The owner's copy of an event, as Google Calendar returns it. */
+const toGoogleEvent = (e: NonNullable<ReturnType<MailboxModel["eventByUid"]>>) => ({
+  id: e.id,
+  iCalUID: e.uid,
+  status: e.cancelled ? "cancelled" : "confirmed",
+  summary: e.title,
+  attendees: e.attendees.map((p) => ({
+    email: p.email,
+    ...(p.email === OWNER.email ? { self: true, responseStatus: GOOGLE_STATUS[e.response] } : { responseStatus: "accepted" }),
+  })),
+});
+
+/** Google Calendar's events.list, patch and insert, on the model's calendar. */
+function calendarRoute(model: MailboxModel, url: URL, method: string, body: Record<string, unknown>): Response {
+  const rest = url.pathname.slice(CALENDAR.length);
+  if (method === "GET" && rest === "") {
+    const uid = url.searchParams.get("iCalUID");
+    const items = [...model.events.values()].filter((e) => !uid || e.uid === uid).map(toGoogleEvent);
+    return json({ items });
+  }
+  const one = /^\/([^/]+)$/.exec(rest);
+  if (method === "PATCH" && one) {
+    const e = model.events.get(decodeURIComponent(one[1]!));
+    if (!e) return json({ error: { code: 404 } }, 404);
+    const attendees = body.attendees as { email: string; responseStatus: string }[] | undefined;
+    // Without attendeesOmitted, a one-attendee list would remove every other guest.
+    if (body.attendeesOmitted !== true || attendees?.length !== 1 || attendees[0]!.email !== OWNER.email) {
+      return json({ error: { code: 400, message: "fake calendar: patch only the owner's response" } }, 400);
+    }
+    e.response = FROM_GOOGLE[attendees[0]!.responseStatus]!;
+    if (url.searchParams.get("sendUpdates") === "all") e.responsesSent++;
+    return json(toGoogleEvent(e));
+  }
+  if (method === "POST" && rest === "") {
+    const start = body.start as { date?: string; dateTime?: string };
+    const end = body.end as { date?: string; dateTime?: string };
+    const e = model.addEvent({
+      uid: model.nextId("google-uid-"),
+      title: String(body.summary),
+      start: new Date(start.date ? `${start.date}T00:00:00Z` : start.dateTime!),
+      end: new Date(end.date ? `${end.date}T00:00:00Z` : end.dateTime!),
+      allDay: Boolean(start.date),
+      ...(body.location ? { location: String(body.location) } : {}),
+      organizer: OWNER,
+      attendees: [],
+      response: "accepted",
+    });
+    return json(toGoogleEvent(e));
+  }
+  return json({ error: { message: `fake calendar: no route ${method} ${rest}` } }, 400);
 }
 
 /** Reads what buildRawMessage wrote: headers, then a base64 text/plain body. */
@@ -74,6 +170,7 @@ export function fakeGmail(model: MailboxModel) {
     const path = url.pathname.slice(BASE.length);
     const method = init.method ?? "GET";
     const body = typeof init.body === "string" ? (JSON.parse(init.body) as Record<string, unknown>) : {};
+    if (url.pathname.startsWith(CALENDAR)) return calendarRoute(model, url, method, body);
 
     if (method === "GET" && path === "/threads") {
       const q = url.searchParams.get("q") ?? "";
@@ -97,7 +194,7 @@ export function fakeGmail(model: MailboxModel) {
     if (thread) {
       const messages = model.thread(decodeURIComponent(thread[1]!));
       if (messages.length === 0) return json({ error: { code: 404 } }, 404);
-      if (!thread[2]) return json({ id: thread[1], messages: messages.map((m) => toGmail(m)) });
+      if (!thread[2]) return json({ id: thread[1], messages: messages.map((m) => toGmail(model, m)) });
       const { addLabelIds = [], removeLabelIds = [] } = body as { addLabelIds?: string[]; removeLabelIds?: string[] };
       for (const m of messages) {
         if (m.folder === "drafts") continue;
@@ -113,7 +210,14 @@ export function fakeGmail(model: MailboxModel) {
     const message = /^\/messages\/([^/]+)$/.exec(path);
     if (method === "GET" && message) {
       const m = model.messages.get(decodeURIComponent(message[1]!));
-      return m ? json(toGmail(m, true)) : json({ error: { code: 404 } }, 404);
+      return m ? json(toGmail(model, m, true)) : json({ error: { code: 404 } }, 404);
+    }
+    const attachment = /^\/messages\/([^/]+)\/attachments\/([^/]+)$/.exec(path);
+    if (method === "GET" && attachment) {
+      const m = model.messages.get(decodeURIComponent(attachment[1]!));
+      if (!m?.invite || attachment[2] !== `att-${m.id}`) return json({ error: { code: 404 } }, 404);
+      const ics = icsOf(model, m);
+      return json({ size: ics.length, data: b64(ics) });
     }
 
     if (path === "/profile") return json({ emailAddress: OWNER.email, historyId: String(model.version) });
