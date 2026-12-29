@@ -125,6 +125,18 @@ export const mockAiService: AiService = {
     );
   },
 
+  // Sample threads carry their summary and replies; these answer for any that don't.
+  getSummary(threadId) {
+    return simulate(() => findThread(threadId).insights?.summary ?? null, { latency: 700 });
+  },
+
+  getSmartReplies(threadId) {
+    return simulate(
+      () => findThread(threadId).insights?.smartReplies ?? (["Thanks, got it.", "Can we talk about this tomorrow?", "Could you send more details?"] as [string, string, string]),
+      { latency: 600 },
+    );
+  },
+
   draftReply(threadId, tone) {
     return simulate(
       () => {

@@ -1,0 +1,132 @@
+{
+  "id": "s-offsite-logistics",
+  "account": "work",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Re: Product team offsite in Porto",
+  "messages": [
+    {
+      "from": {
+        "name": "Chloe Bennett",
+        "email": "chloe.bennett@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-04T10:00:00.000Z",
+      "fromMe": false,
+      "text": "Hi Alex,\n\nHarbor Loft in Porto can host the product team offsite on March 3 and 4. Capacity is 30 and we're at 24 people. The day rate is €2,100 including lunch and coffee, and the hotel next door can give us a block of 24 rooms at €118 a night. Shall I go ahead and put a hold on it?\n\nChloe"
+    },
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex.morgan@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Chloe Bennett",
+          "email": "chloe.bennett@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-04T13:20:00.000Z",
+      "fromMe": true,
+      "text": "Yes, please hold March 3–4. Flights from Amsterdam look good on those days and the price is within the budget we agreed. Let's keep the second afternoon free for a walk or something social rather than packing it with sessions.\n\nAlex"
+    },
+    {
+      "from": {
+        "name": "Chloe Bennett",
+        "email": "chloe.bennett@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        }
+      ],
+      "cc": [
+        {
+          "name": "Sam Pereira",
+          "email": "events@harborloftporto.co"
+        }
+      ],
+      "sentAt": "2027-01-08T09:40:00.000Z",
+      "fromMe": false,
+      "text": "Hi Alex,\n\nHarbor Loft just told us they double-booked March 3–4. They've offered March 10 and 11 at the same rate, plus a free welcome dinner on the evening of the 10th as an apology. The hotel can move our block to the new dates. I think we should take it, unless quarterly planning is a problem.\n\nChloe"
+    },
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex.morgan@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Chloe Bennett",
+          "email": "chloe.bennett@northwindlabs.co"
+        }
+      ],
+      "cc": [
+        {
+          "name": "Sam Pereira",
+          "email": "events@harborloftporto.co"
+        }
+      ],
+      "sentAt": "2027-01-08T11:15:00.000Z",
+      "fromMe": true,
+      "text": "Quarterly planning wraps on March 5, so the later dates actually help. Let's take March 10–11 and the welcome dinner. Please let everyone know and ask Sam to send the updated contract.\n\nAlex\n\nOn Fri, Jan 8, 2027 at 9:40 AM Chloe Bennett <chloe.bennett@northwindlabs.co> wrote:\n> Hi Alex,\n>\n> Harbor Loft just told us they double-booked March 3–4. They've offered March 10 and 11 at the same rate, plus a free welcome dinner on the evening of the 10th as an apology. The hotel can move our block to the new dates. I think we should take it, unless quarterly planning is a problem.\n>\n> Chloe"
+    },
+    {
+      "from": {
+        "name": "Chloe Bennett",
+        "email": "chloe.bennett@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-11T16:00:00.000Z",
+      "fromMe": false,
+      "text": "Done: Harbor Loft is confirmed for March 10–11, the hotel block has moved, and the calendar invite is out. One thing I need from you: the final dietary requirements list for all 24 attendees by January 22, so the venue can plan the welcome dinner menu.\n\nChloe"
+    }
+  ],
+  "key_facts": [
+    {
+      "fact": "Offsite moved to March 10–11 because the venue double-booked",
+      "any_of": [
+        "March 10",
+        "Mar 10",
+        "10 March",
+        "10–11 March"
+      ]
+    },
+    {
+      "fact": "Venue is Harbor Loft in Porto",
+      "any_of": [
+        "Harbor Loft",
+        "Porto"
+      ]
+    },
+    {
+      "fact": "Venue added a free welcome dinner",
+      "any_of": [
+        "welcome dinner",
+        "free dinner"
+      ]
+    },
+    {
+      "fact": "Alex owes the dietary requirements list by January 22",
+      "any_of": [
+        "January 22",
+        "Jan 22",
+        "22 January",
+        "22 Jan"
+      ]
+    }
+  ]
+}

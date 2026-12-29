@@ -82,3 +82,17 @@ export {
 } from "./send";
 export { notify, type NotificationKind } from "./notifications";
 export { mailboxesToPoll, renewWatches, startWatch } from "./watch";
+export {
+  AssistError,
+  ASSIST_CACHE_TTL_SECONDS,
+  briefingForUser,
+  featureUser,
+  parseSearchForUser,
+  purgeBriefings,
+  rewriteForUser,
+  threadDraftReply,
+  threadSmartReplies,
+  threadSummary,
+  type AssistDeps,
+} from "./assist";
+export { validZone } from "./zone";

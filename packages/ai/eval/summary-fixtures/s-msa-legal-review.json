@@ -1,0 +1,106 @@
+{
+  "id": "s-msa-legal-review",
+  "account": "consulting",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Re: Orrin Freight MSA: review comments",
+  "messages": [
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex@morganadvisory.co"
+      },
+      "to": [
+        {
+          "name": "Ruth Abernathy",
+          "email": "ruth@abernathylegal.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-05T09:00:00.000Z",
+      "fromMe": true,
+      "text": "Hi Ruth,\n\nAttached is Orrin Freight's draft master services agreement for the network optimization engagement. My main concerns are the liability cap, the indemnity clause and IP ownership. I'd like to sign by January 22 so work can start on February 1.\n\nThanks,\nAlex"
+    },
+    {
+      "from": {
+        "name": "Ruth Abernathy",
+        "email": "ruth@abernathylegal.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex@morganadvisory.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-08T15:00:00.000Z",
+      "fromMe": false,
+      "text": "Alex,\n\nThree issues. First, section 9 leaves your liability uncapped; it should be capped at the fees paid in the prior 12 months. Second, the indemnity in 10.3 makes you cover third-party claims arising from their own data; that should be carved out. Third, the IP clause assigns your pre-existing frameworks to them; you need a license-back. I've redlined all three.\n\nRuth\n\n-- \nRuth Abernathy\nAbernathy Legal"
+    },
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex@morganadvisory.co"
+      },
+      "to": [
+        {
+          "name": "Ruth Abernathy",
+          "email": "ruth@abernathylegal.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-11T16:20:00.000Z",
+      "fromMe": true,
+      "text": "Thanks Ruth. I sent your redlines to Orrin's counsel. They accepted the 12-month fee cap and the IP license-back. On indemnity, they want mutual indemnity instead of the carve-out. Is that acceptable from your side?\n\nAlex\n\nOn Fri, Jan 8, 2027 at 3:00 PM Ruth Abernathy <ruth@abernathylegal.co> wrote:\n> Alex,\n>\n> Three issues. First, section 9 leaves your liability uncapped; it should be capped at the fees paid in the prior 12 months. Second, the indemnity in 10.3 makes you cover third-party claims arising from their own data; that should be carved out. Third, the IP clause assigns your pre-existing frameworks to them; you need a license-back. I've redlined all three.\n>\n> Ruth\n>\n> -- \n> Ruth Abernathy\n> Abernathy Legal"
+    },
+    {
+      "from": {
+        "name": "Ruth Abernathy",
+        "email": "ruth@abernathylegal.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex@morganadvisory.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-12T11:00:00.000Z",
+      "fromMe": false,
+      "text": "Mutual indemnity is acceptable as long as it's limited to each party's own negligence and sits under the same 12-month fee cap. I've drafted that language and attached it. Send it over to their counsel and you should be clear to sign by the 22nd.\n\nRuth"
+    }
+  ],
+  "key_facts": [
+    {
+      "fact": "Liability is capped at fees paid in the prior 12 months",
+      "any_of": [
+        "12 months",
+        "12-month",
+        "twelve months",
+        "twelve-month"
+      ]
+    },
+    {
+      "fact": "Orrin accepted the IP license-back for Alex's pre-existing frameworks",
+      "any_of": [
+        "license-back",
+        "license back",
+        "pre-existing"
+      ]
+    },
+    {
+      "fact": "Mutual indemnity is acceptable if limited to each party's own negligence and capped",
+      "any_of": [
+        "mutual indemnity"
+      ]
+    },
+    {
+      "fact": "Alex aims to sign by January 22",
+      "any_of": [
+        "January 22",
+        "Jan 22",
+        "22 January",
+        "the 22nd"
+      ]
+    }
+  ]
+}

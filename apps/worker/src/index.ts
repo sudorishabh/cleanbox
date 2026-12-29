@@ -26,6 +26,7 @@ import {
   type ClassifyJob,
   type SendJob,
   type SyncJob,
+  purgeBriefings,
 } from "@clearbox/mail";
 import { createGmailProvider } from "@clearbox/providers";
 import { MAINTENANCE_JOBS, QUEUES } from "@clearbox/shared";
@@ -80,6 +81,11 @@ await maintenanceQueue.upsertJobScheduler(
   { pattern: "15 3 * * *", tz: "UTC" },
   { name: MAINTENANCE_JOBS.purgeExpiredSessions, opts: scheduled },
 );
+await maintenanceQueue.upsertJobScheduler(
+  MAINTENANCE_JOBS.purgeAiData,
+  { pattern: "45 3 * * *", tz: "UTC" },
+  { name: MAINTENANCE_JOBS.purgeAiData, opts: scheduled },
+);
 // Schedulers live in Redis, so one switched off by configuration is removed, not just skipped.
 if (canReachMail) {
   await maintenanceQueue.upsertJobScheduler(MAINTENANCE_JOBS.pollMailboxes, { every: 60_000 }, { name: MAINTENANCE_JOBS.pollMailboxes, opts: scheduled });
@@ -104,6 +110,11 @@ const maintenance = new Worker(
         const removed = await purgeExpiredSessions(db);
         log.info({ job: job.name, removed }, "maintenance job done");
         return { removed };
+      }
+      case MAINTENANCE_JOBS.purgeAiData: {
+        const briefings = await purgeBriefings(db, new Date());
+        log.info({ job: job.name, briefings }, "maintenance job done");
+        return { briefings };
       }
       case MAINTENANCE_JOBS.pollMailboxes: {
         const counts = await pollMailboxes({

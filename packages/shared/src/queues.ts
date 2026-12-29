@@ -19,4 +19,6 @@ export const MAINTENANCE_JOBS = {
   pollMailboxes: "poll-mailboxes",
   /** Daily, only with GOOGLE_PUBSUB_TOPIC set: renews Gmail push watches. */
   renewWatches: "renew-watches",
+  /** Daily: deletes briefings older than a week (design §3). */
+  purgeAiData: "purge-ai-data",
 } as const;

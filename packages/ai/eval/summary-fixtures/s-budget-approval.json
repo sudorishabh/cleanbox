@@ -1,0 +1,109 @@
+{
+  "id": "s-budget-approval",
+  "account": "work",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Re: Q1 budget request: analytics tooling",
+  "messages": [
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex.morgan@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Leo Fontaine",
+          "email": "leo.fontaine@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-05T11:00:00.000Z",
+      "fromMe": true,
+      "text": "Hi Leo,\n\nSubmitting the Q1 request for analytics tooling: $42,000 total, which is 30 seats of Vantabase for a year at $1,200 each plus $6,000 for implementation. It replaces three spreadsheet-based reports that cost the analyst team about 20 hours a week. The business case is attached.\n\nAlex"
+    },
+    {
+      "from": {
+        "name": "Leo Fontaine",
+        "email": "leo.fontaine@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-08T17:20:00.000Z",
+      "fromMe": false,
+      "text": "Alex,\n\nI like the case, but I can't approve $42,000 this quarter. I can approve up to $35,000. Either drop the seat count or negotiate implementation down, or phase it. We can revisit the rest in Q2 once you have usage data.\n\nLeo"
+    },
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex.morgan@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Leo Fontaine",
+          "email": "leo.fontaine@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-11T10:30:00.000Z",
+      "fromMe": true,
+      "text": "Thanks Leo. I've spoken with the vendor: 24 seats come to $28,800 and implementation stays at $6,000, so the total is $34,800, inside the $35,000. I'll request the other 6 seats in Q2 if usage justifies it.\n\nAlex\n\nOn Fri, Jan 8, 2027 at 5:20 PM Leo Fontaine <leo.fontaine@northwindlabs.co> wrote:\n> Alex,\n>\n> I like the case, but I can't approve $42,000 this quarter. I can approve up to $35,000. Either drop the seat count or negotiate implementation down, or phase it. We can revisit the rest in Q2 once you have usage data.\n>\n> Leo"
+    },
+    {
+      "from": {
+        "name": "Leo Fontaine",
+        "email": "leo.fontaine@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        }
+      ],
+      "cc": [
+        {
+          "name": "Mira Shah",
+          "email": "mira.shah@northwindlabs.co"
+        }
+      ],
+      "sentAt": "2027-01-11T14:45:00.000Z",
+      "fromMe": false,
+      "text": "Approved at $34,800. Mira, please raise the purchase order. Alex, the PO must be issued by January 25 to land in Q1 accruals, so please get Mira the vendor quote today so she isn't chasing it next week. Nice work getting the vendor to move.\n\nLeo"
+    }
+  ],
+  "key_facts": [
+    {
+      "fact": "Budget approved at $34,800, not the $42,000 requested",
+      "any_of": [
+        "34,800",
+        "34.8k",
+        "34800"
+      ]
+    },
+    {
+      "fact": "Seat count cut to 24",
+      "any_of": [
+        "24 seats",
+        "twenty-four seats"
+      ]
+    },
+    {
+      "fact": "Purchase order must be issued by January 25",
+      "any_of": [
+        "January 25",
+        "Jan 25",
+        "25 January",
+        "25 Jan"
+      ]
+    },
+    {
+      "fact": "Alex must send Mira the vendor quote today",
+      "any_of": [
+        "quote"
+      ]
+    }
+  ]
+}

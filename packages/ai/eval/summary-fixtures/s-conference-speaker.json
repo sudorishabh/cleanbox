@@ -1,0 +1,121 @@
+{
+  "id": "s-conference-speaker",
+  "account": "work",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Re: DataHarbor Summit: your session details",
+  "messages": [
+    {
+      "from": {
+        "name": "Noor Al-Sayed",
+        "email": "noor@dataharborsummit.com"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-05T13:00:00.000Z",
+      "fromMe": false,
+      "text": "Hi Alex,\n\nDelighted to confirm your talk, \"Shipping AI features without breaking trust\", at DataHarbor Summit in Rotterdam. Your slot is Tuesday, February 9 at 10:30am in the Main Hall: 30 minutes plus 10 minutes of Q&A. Slides are due January 29, and we cover two hotel nights.\n\nNoor\n\n-- \nNoor Al-Sayed\nProgram Chair, DataHarbor Summit"
+    },
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex.morgan@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Noor Al-Sayed",
+          "email": "noor@dataharborsummit.com"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-05T16:00:00.000Z",
+      "fromMe": true,
+      "text": "Thanks Noor, I'm excited about this. 10:30 on the 9th works, and I'll fly in on the 8th. Could you send me the AV specs and the screen aspect ratio so I can build the slides in the right format from the start?\n\nAlex"
+    },
+    {
+      "from": {
+        "name": "Noor Al-Sayed",
+        "email": "noor@dataharborsummit.com"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-11T11:00:00.000Z",
+      "fromMe": false,
+      "text": "Hi Alex,\n\nOur opening keynote speaker's flight changed and we've had to reshuffle the morning. Could you move to 2:15pm on the same day, February 9, still in the Main Hall? If not, we can keep you at 10:30 but in the smaller Room B.\n\nNoor"
+    },
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex.morgan@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Noor Al-Sayed",
+          "email": "noor@dataharborsummit.com"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-11T13:30:00.000Z",
+      "fromMe": true,
+      "text": "No problem. 2:15pm in the Main Hall works better than keeping the morning slot in a smaller room. Please update the program, and let me know if the hotel dates need to change as a result.\n\nAlex\n\nOn Mon, Jan 11, 2027 at 11:00 AM Noor Al-Sayed <noor@dataharborsummit.com> wrote:\n> Hi Alex,\n>\n> Our opening keynote speaker's flight changed and we've had to reshuffle the morning. Could you move to 2:15pm on the same day, February 9, still in the Main Hall? If not, we can keep you at 10:30 but in the smaller Room B.\n>\n> Noor"
+    },
+    {
+      "from": {
+        "name": "Noor Al-Sayed",
+        "email": "noor@dataharborsummit.com"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-12T09:45:00.000Z",
+      "fromMe": false,
+      "text": "Wonderful, the program is updated. Final details: Tuesday, February 9 at 2:15pm, Main Hall. Slides are still due January 29, in 16:9 format. Your hotel is booked for the nights of February 8 and 9, confirmation number DHS-4471. Thank you for being so flexible about the change.\n\nNoor"
+    }
+  ],
+  "key_facts": [
+    {
+      "fact": "Talk moved to 2:15pm (from 10:30am)",
+      "any_of": [
+        "2:15",
+        "14:15"
+      ]
+    },
+    {
+      "fact": "Talk is on Tuesday, February 9",
+      "any_of": [
+        "February 9",
+        "Feb 9",
+        "9 February",
+        "9 Feb"
+      ]
+    },
+    {
+      "fact": "Stays in the Main Hall",
+      "any_of": [
+        "Main Hall"
+      ]
+    },
+    {
+      "fact": "Slides due January 29 in 16:9",
+      "any_of": [
+        "January 29",
+        "Jan 29",
+        "29 January",
+        "29 Jan"
+      ]
+    }
+  ]
+}

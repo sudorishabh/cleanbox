@@ -33,3 +33,26 @@ export {
   type UserContext,
 } from "./classify/input";
 export { CLASSIFY_PROMPT, CLASSIFY_PROMPT_WITH_EXAMPLES, type PromptVariant } from "./classify/prompt";
+export {
+  BRIEFING_MAX_ITEMS,
+  buildBriefingFacts,
+  buildThreadBlock,
+  draftReply,
+  greetingFor,
+  localDateTime,
+  parseSearch,
+  REWRITE_MAX_CHARS,
+  rewriteText,
+  SEARCH_MAX_CHARS,
+  suggestReplies,
+  summarizeThread,
+  worthSummarizing,
+  writeBriefing,
+  type BriefingFacts,
+  type FeatureResult,
+  type FeatureSettings,
+  type FeatureUser,
+  type RewriteMode,
+  type SearchContext,
+} from "./features/features";
+export { SUMMARY_PROMPT } from "./features/prompts";

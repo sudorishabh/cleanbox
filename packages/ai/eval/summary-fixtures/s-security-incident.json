@@ -1,0 +1,148 @@
+{
+  "id": "s-security-incident",
+  "account": "work",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Re: INC-2207 phishing follow-up",
+  "messages": [
+    {
+      "from": {
+        "name": "Sofia Marchetti",
+        "email": "sofia.marchetti@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        }
+      ],
+      "cc": [
+        {
+          "name": "Ben Adeyemi",
+          "email": "ben.adeyemi@northwindlabs.co"
+        }
+      ],
+      "sentAt": "2027-01-06T16:00:00.000Z",
+      "fromMe": false,
+      "text": "Alex,\n\nSummary of INC-2207 so far: on January 5 a phishing email posing as our payroll provider reached 41 inboxes. Three people clicked, and one of them, a contractor on your team, entered their credentials. We reset that account within 40 minutes and saw no suspicious logins. The email has been purged from all mailboxes.\n\nSofia"
+    },
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex.morgan@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Sofia Marchetti",
+          "email": "sofia.marchetti@northwindlabs.co"
+        }
+      ],
+      "cc": [
+        {
+          "name": "Ben Adeyemi",
+          "email": "ben.adeyemi@northwindlabs.co"
+        }
+      ],
+      "sentAt": "2027-01-06T17:30:00.000Z",
+      "fromMe": true,
+      "text": "Thanks Sofia, and thanks for moving so quickly. Who was the contractor? I'd like to talk to them directly rather than let them hear about it secondhand. Also, do we need to report this to anyone outside the company?\n\nAlex"
+    },
+    {
+      "from": {
+        "name": "Sofia Marchetti",
+        "email": "sofia.marchetti@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        }
+      ],
+      "cc": [
+        {
+          "name": "Ben Adeyemi",
+          "email": "ben.adeyemi@northwindlabs.co"
+        }
+      ],
+      "sentAt": "2027-01-07T09:00:00.000Z",
+      "fromMe": false,
+      "text": "It was Jonah Pike. Legal confirmed no reporting is needed, since no data was accessed. The bigger finding is that contractor accounts are exempt from MFA, which is how this could have gone badly. We're enforcing MFA on all contractor accounts by January 31.\n\nSofia"
+    },
+    {
+      "from": {
+        "name": "Ben Adeyemi",
+        "email": "ben.adeyemi@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        },
+        {
+          "name": "Sofia Marchetti",
+          "email": "sofia.marchetti@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-11T13:10:00.000Z",
+      "fromMe": false,
+      "text": "To roll out MFA without locking anyone out, I need each manager to send a list of their active contractors with their end dates. Alex, yours is the largest group, with 14 contractors, so I'd like your list by January 15.\n\nBen\n\n-- \nBen Adeyemi\nIT Operations"
+    },
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex.morgan@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Ben Adeyemi",
+          "email": "ben.adeyemi@northwindlabs.co"
+        }
+      ],
+      "cc": [
+        {
+          "name": "Sofia Marchetti",
+          "email": "sofia.marchetti@northwindlabs.co"
+        }
+      ],
+      "sentAt": "2027-01-11T14:00:00.000Z",
+      "fromMe": true,
+      "text": "Will do, Ben. You'll have the list of all 14, with end dates, by Friday the 15th. Sofia, I've spoken to Jonah and he has already completed the phishing refresher training.\n\nAlex\n\nOn Mon, Jan 11, 2027 at 1:10 PM Ben Adeyemi <ben.adeyemi@northwindlabs.co> wrote:\n> To roll out MFA without locking anyone out, I need each manager to send a list of their active contractors with their end dates. Alex, yours is the largest group, with 14 contractors, so I'd like your list by January 15.\n>\n> Ben\n>\n> -- \n> Ben Adeyemi\n> IT Operations"
+    }
+  ],
+  "key_facts": [
+    {
+      "fact": "One contractor entered credentials; the account was reset and no data was accessed",
+      "any_of": [
+        "no data",
+        "reset",
+        "no suspicious"
+      ]
+    },
+    {
+      "fact": "MFA will be enforced on all contractor accounts",
+      "any_of": [
+        "MFA",
+        "multi-factor",
+        "two-factor"
+      ]
+    },
+    {
+      "fact": "MFA enforcement deadline is January 31",
+      "any_of": [
+        "January 31",
+        "Jan 31",
+        "31 January",
+        "31 Jan"
+      ]
+    },
+    {
+      "fact": "Alex owes Ben a list of his 14 contractors by January 15",
+      "any_of": [
+        "January 15",
+        "Jan 15",
+        "15 January",
+        "15 Jan"
+      ]
+    }
+  ]
+}

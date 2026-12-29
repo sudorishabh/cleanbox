@@ -1,0 +1,89 @@
+{
+  "id": "s-question-for-alex",
+  "account": "work",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Re: Treatment of platform migration costs",
+  "messages": [
+    {
+      "from": {
+        "name": "Yusuf Rahman",
+        "email": "yusuf.rahman@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-08T14:00:00.000Z",
+      "fromMe": false,
+      "text": "Hi Alex,\n\nFor the December close I need to know how to treat the $96,000 we paid Stratavane for the data platform migration. If it created a new capability, we can capitalize it and amortize over three years. If it mainly moved existing workloads, it's an expense this year. Which is it?\n\nYusuf\n\n-- \nYusuf Rahman\nController, Northwind Labs"
+    },
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex.morgan@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Yusuf Rahman",
+          "email": "yusuf.rahman@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-08T16:30:00.000Z",
+      "fromMe": true,
+      "text": "Good question, and honestly it's a bit of both. Roughly two thirds was lifting existing pipelines, but the rest built the new real-time reporting layer. Let me check the statement of work breakdown with Stratavane and get back to you with something more precise.\n\nAlex"
+    },
+    {
+      "from": {
+        "name": "Yusuf Rahman",
+        "email": "yusuf.rahman@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-12T17:10:00.000Z",
+      "fromMe": false,
+      "text": "Following up on this. The books close on Friday, January 15, and I need your answer by Thursday, January 14 at noon. If it helps, I can split it: capitalize the real-time reporting portion and expense the rest. But I need the dollar split from the SOW to do that.\n\nYusuf\n\nOn Fri, Jan 8, 2027 at 4:30 PM Alex Morgan <alex.morgan@northwindlabs.co> wrote:\n> Good question, and honestly it's a bit of both. Roughly two thirds was lifting existing pipelines, but the rest built the new real-time reporting layer. Let me check the statement of work breakdown with Stratavane and get back to you with something more precise.\n>\n> Alex"
+    }
+  ],
+  "key_facts": [
+    {
+      "fact": "Yusuf is waiting on Alex: capitalize or expense the $96,000 migration cost",
+      "any_of": [
+        "96,000",
+        "96k",
+        "$96"
+      ]
+    },
+    {
+      "fact": "The question is capitalizing versus expensing",
+      "any_of": [
+        "capitaliz",
+        "capitalis",
+        "expens"
+      ]
+    },
+    {
+      "fact": "Answer needed by Thursday, January 14 at noon",
+      "any_of": [
+        "January 14",
+        "Jan 14",
+        "14 January",
+        "14 Jan"
+      ]
+    },
+    {
+      "fact": "Yusuf proposes a split and needs the dollar split from the SOW",
+      "any_of": [
+        "split"
+      ]
+    }
+  ]
+}

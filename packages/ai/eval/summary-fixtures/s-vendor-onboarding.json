@@ -1,0 +1,121 @@
+{
+  "id": "s-vendor-onboarding",
+  "account": "work",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Re: Onboarding Tallyhawk Translations as a vendor",
+  "messages": [
+    {
+      "from": {
+        "name": "Mira Shah",
+        "email": "mira.shah@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        }
+      ],
+      "cc": [
+        {
+          "name": "Elif Demir",
+          "email": "elif@tallyhawktranslations.com"
+        }
+      ],
+      "sentAt": "2027-01-06T10:00:00.000Z",
+      "fromMe": false,
+      "text": "Hi Alex,\n\nI'm starting vendor onboarding for Tallyhawk Translations for the localization project you sponsored. We've received their W-9 and bank details. Still outstanding: the completed security questionnaire and a current SOC 2 Type II report, since they'll handle customer-facing content. Elif from Tallyhawk is copied.\n\nMira\n\n-- \nMira Shah\nProcurement, Northwind Labs"
+    },
+    {
+      "from": {
+        "name": "Elif Demir",
+        "email": "elif@tallyhawktranslations.com"
+      },
+      "to": [
+        {
+          "name": "Mira Shah",
+          "email": "mira.shah@northwindlabs.co"
+        },
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-07T12:30:00.000Z",
+      "fromMe": false,
+      "text": "Hi Mira and Alex,\n\nThe security questionnaire is attached. Our SOC 2 Type II audit finished in December and our auditors expect to issue the report by January 15. Could we start work in the meantime under an NDA, so the project doesn't lose two weeks?\n\nBest regards,\nElif Demir"
+    },
+    {
+      "from": {
+        "name": "Mira Shah",
+        "email": "mira.shah@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Elif Demir",
+          "email": "elif@tallyhawktranslations.com"
+        },
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-08T09:15:00.000Z",
+      "fromMe": false,
+      "text": "Elif, thanks. We can't release a purchase order before the SOC 2 report has been reviewed, but an NDA is fine for kickoff conversations. Please send the report by January 18 at the latest. Vendor ID V-30417 has been assigned, so please reference it on all invoices.\n\nMira\n\nOn Thu, Jan 7, 2027 at 12:30 PM Elif Demir <elif@tallyhawktranslations.com> wrote:\n> Hi Mira and Alex,\n>\n> The security questionnaire is attached. Our SOC 2 Type II audit finished in December and our auditors expect to issue the report by January 15. Could we start work in the meantime under an NDA, so the project doesn't lose two weeks?\n>\n> Best regards,\n> Elif Demir"
+    },
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex.morgan@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Elif Demir",
+          "email": "elif@tallyhawktranslations.com"
+        },
+        {
+          "name": "Mira Shah",
+          "email": "mira.shah@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-08T10:05:00.000Z",
+      "fromMe": true,
+      "text": "Thanks both. Elif, let's keep the kickoff call on January 19, but hold any actual translation work until Mira confirms the PO. I'll send the NDA from our side today so it's signed well before the call. Thanks for moving quickly on the paperwork.\n\nAlex"
+    }
+  ],
+  "key_facts": [
+    {
+      "fact": "No PO until Tallyhawk's SOC 2 Type II report is reviewed",
+      "any_of": [
+        "SOC 2",
+        "SOC2"
+      ]
+    },
+    {
+      "fact": "SOC 2 report is due by January 18",
+      "any_of": [
+        "January 18",
+        "Jan 18",
+        "18 January",
+        "18 Jan"
+      ]
+    },
+    {
+      "fact": "Vendor ID V-30417 assigned",
+      "any_of": [
+        "V-30417",
+        "30417"
+      ]
+    },
+    {
+      "fact": "Alex is sending an NDA today; kickoff stays January 19 but no translation work yet",
+      "any_of": [
+        "NDA",
+        "non-disclosure"
+      ]
+    }
+  ]
+}

@@ -160,6 +160,7 @@ describe.skipIf(!url)("AI classification (integration)", () => {
     expect(email).toContain('<previous_message from="me" excerpt="Does 2pm work?" />');
     expect(email).not.toContain("first");
     expect(requests[0]!.input[0]).toContain("Name: Alex Kim");
+    expect(requests[0]!.input[0]).toContain("Time zone: UTC");
 
     const c = await classification(threadId);
     expect(c).toMatchObject({
@@ -185,6 +186,16 @@ describe.skipIf(!url)("AI classification (integration)", () => {
 
     const events = await redis.xrange(eventStreamKey(userId), "-", "+");
     expect(events.at(-1)?.[1]).toContain(JSON.stringify({ type: "threads.changed", threadIds: [threadId], removedIds: [] }));
+  });
+
+  it("reads dates in the user's time zone", async () => {
+    await db().update(schema.users).set({ timezone: "America/New_York" }).where(eq(schema.users.id, userId));
+    const { deps, queued, requests } = setup({ t1: [meta({ providerThreadId: "t1", sentAt: hoursAgo(2) })] });
+    await sync(deps);
+    await runClassifyJob(deps, job(queued[0]!));
+    expect(requests[0]!.input[0]).toContain("Time zone: America/New_York");
+    // 12:00 UTC on 28 December is still the 28th in New York.
+    expect(requests[0]!.input[0]).toContain("Today: 2026-12-28");
   });
 
   it("keeps the answer when the thread is saved again, until a new message arrives", async () => {

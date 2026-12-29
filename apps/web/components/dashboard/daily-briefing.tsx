@@ -7,15 +7,16 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { AiBadge } from "@/components/common/ai";
 import { ErrorBanner } from "@/components/common/states";
 import { useAsync } from "@/hooks/use-async";
-import { AI_LIVE, aiService } from "@/services";
+import { aiService } from "@/services";
+import { useAiLive } from "@/stores/session-store";
 import { useSettingsStore } from "@/stores/settings-store";
 
 /** The day's summary, written like a short note rather than a widget. */
 export function DailyBriefing() {
-  return AI_LIVE ? <Briefing /> : <BriefingLater />;
+  return useAiLive() ? <Briefing /> : <BriefingLater />;
 }
 
-/** With real mail the briefing arrives with AI (Milestone 5), so the space says so plainly. */
+/** Without AI on the server there's no briefing, so the space says so plainly. */
 function BriefingLater() {
   return (
     <section aria-label="Daily briefing" className="rounded-xl border border-dashed px-5 py-5 md:px-7 md:py-6">

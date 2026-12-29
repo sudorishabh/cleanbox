@@ -1,4 +1,5 @@
 import type { Counts, Thread, ThreadFilter } from "@/lib/types";
+import { mockSettingsService as settingsService } from "../mock/settings-service";
 import { ServiceError } from "../mock/simulate";
 import type { EmailService, ThreadPage } from "../types";
 import { apiFetch } from "./client";
@@ -62,9 +63,18 @@ export const apiEmailService: EmailService = {
     return apiFetch<Thread>(`/threads/${id}/correction`, { method: "POST", body: JSON.stringify(correction) });
   },
 
-  // Plain-language search parsing is AI (Milestone 5); for now the text goes to Gmail's search.
+  // The model turns plain language into filter chips. Without AI, or if it can't answer,
+  // the text goes to Gmail's own search instead.
   async parseSearch(text) {
-    return { query: text.trim() };
+    const trimmed = text.trim();
+    try {
+      // Custom labels live in the browser, so the request names them.
+      const { categories } = await settingsService.get();
+      const labels = categories.filter((c) => c.kind === "label").map((c) => ({ id: c.key, name: c.name }));
+      return await apiFetch<ThreadFilter>("/search/parse", { method: "POST", body: JSON.stringify({ text: trimmed, labels }) });
+    } catch {
+      return { query: trimmed };
+    }
   },
 
   async send(email) {

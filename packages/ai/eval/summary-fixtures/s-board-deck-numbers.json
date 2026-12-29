@@ -1,0 +1,166 @@
+{
+  "id": "s-board-deck-numbers",
+  "account": "work",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Re: Q4 board deck: product section",
+  "messages": [
+    {
+      "from": {
+        "name": "Erin Cho",
+        "email": "erin.cho@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        },
+        {
+          "name": "Leo Fontaine",
+          "email": "leo.fontaine@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-05T09:00:00.000Z",
+      "fromMe": false,
+      "text": "Hi both,\n\nThe board meeting is Tuesday, February 2. Alex, please own the product section, five slides maximum. Drafts are due to me on January 22 so I have time to assemble and send the pre-read.\n\nErin\n\n-- \nErin Cho\nChief of Staff, Northwind Labs"
+    },
+    {
+      "from": {
+        "name": "Leo Fontaine",
+        "email": "leo.fontaine@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        }
+      ],
+      "cc": [
+        {
+          "name": "Erin Cho",
+          "email": "erin.cho@northwindlabs.co"
+        }
+      ],
+      "sentAt": "2027-01-06T11:00:00.000Z",
+      "fromMe": false,
+      "text": "Alex, for the product section please use the finance-approved ARR, not the dashboard number. I'll send you the final figure after the December close, which should be around January 12. Until then, leave the number blank rather than estimating it, so nothing unofficial circulates.\n\nLeo"
+    },
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex.morgan@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Leo Fontaine",
+          "email": "leo.fontaine@northwindlabs.co"
+        }
+      ],
+      "cc": [
+        {
+          "name": "Erin Cho",
+          "email": "erin.cho@northwindlabs.co"
+        }
+      ],
+      "sentAt": "2027-01-06T12:00:00.000Z",
+      "fromMe": true,
+      "text": "Will do. I'll leave placeholders for ARR and net revenue retention until you send them, and build the rest of the section around product milestones and the pilot results in the meantime. Erin, I'll keep it to five slides, with any detail in an appendix.\n\nAlex"
+    },
+    {
+      "from": {
+        "name": "Erin Cho",
+        "email": "erin.cho@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        },
+        {
+          "name": "Leo Fontaine",
+          "email": "leo.fontaine@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-08T14:00:00.000Z",
+      "fromMe": false,
+      "text": "Change of plan: two board members can't make February 2, so the meeting moves to Thursday, February 4. That gives us a bit more room, so drafts are now due January 27 instead of the 22nd. The pre-read will go to the board on January 29.\n\nErin"
+    },
+    {
+      "from": {
+        "name": "Leo Fontaine",
+        "email": "leo.fontaine@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        }
+      ],
+      "cc": [
+        {
+          "name": "Erin Cho",
+          "email": "erin.cho@northwindlabs.co"
+        }
+      ],
+      "sentAt": "2027-01-12T10:00:00.000Z",
+      "fromMe": false,
+      "text": "Final numbers after close: ARR is $4.8M, up 31% year over year, and net revenue retention is 112%. Please don't use the $5.1M dashboard figure; it includes contracts that are signed but not yet live. The audit committee will check these numbers against the close.\n\nLeo"
+    },
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex.morgan@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Leo Fontaine",
+          "email": "leo.fontaine@northwindlabs.co"
+        },
+        {
+          "name": "Erin Cho",
+          "email": "erin.cho@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-12T11:30:00.000Z",
+      "fromMe": true,
+      "text": "Thanks Leo. I'll use $4.8M ARR and 112% NRR, with a footnote explaining the difference from the dashboard figure. Erin, the product section will be with you by January 27.\n\nAlex\n\nOn Tue, Jan 12, 2027 at 10:00 AM Leo Fontaine <leo.fontaine@northwindlabs.co> wrote:\n> Final numbers after close: ARR is $4.8M, up 31% year over year, and net revenue retention is 112%. Please don't use the $5.1M dashboard figure; it includes contracts that are signed but not yet live. The audit committee will check these numbers against the close.\n>\n> Leo"
+    }
+  ],
+  "key_facts": [
+    {
+      "fact": "Board meeting moved to Thursday, February 4",
+      "any_of": [
+        "February 4",
+        "Feb 4",
+        "4 February",
+        "4 Feb"
+      ]
+    },
+    {
+      "fact": "Alex's product section is due January 27",
+      "any_of": [
+        "January 27",
+        "Jan 27",
+        "27 January",
+        "27 Jan"
+      ]
+    },
+    {
+      "fact": "ARR is $4.8M (finance-approved), not the $5.1M dashboard figure",
+      "any_of": [
+        "4.8M",
+        "4.8 million",
+        "$4.8"
+      ]
+    },
+    {
+      "fact": "Net revenue retention is 112%",
+      "any_of": [
+        "112%",
+        "112 percent"
+      ]
+    }
+  ]
+}

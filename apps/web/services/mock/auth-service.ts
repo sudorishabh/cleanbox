@@ -7,12 +7,13 @@ const DEMO_USER: SessionUser = {
   name: "Alex Morgan",
   timezone: "UTC",
   identities: [{ method: "google", email: "alex@morganadvisory.co" }],
+  features: { ai: true },
 };
 
 /** The demo is always signed in. */
 export const mockAuthService: AuthService = {
   async getSession() {
-    return { ...DEMO_USER, identities: [...DEMO_USER.identities] };
+    return { ...DEMO_USER, identities: [...DEMO_USER.identities], features: { ...DEMO_USER.features } };
   },
   signInUrl(_provider, next = "/") {
     return next;

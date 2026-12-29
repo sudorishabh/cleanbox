@@ -23,6 +23,8 @@ import { notificationRoutes } from "./routes/notifications";
 import { eventRoutes } from "./routes/events";
 import { webhookRoutes } from "./routes/webhooks";
 import type { JWTVerifyGetKey } from "jose";
+import { createOpenAiProvider, type LlmProvider } from "@clearbox/ai";
+import { assistRoutes } from "./routes/assist";
 
 export interface AppDeps {
   config: Config;
@@ -37,6 +39,8 @@ export interface AppDeps {
   sendQueue?: SendQueue;
   /** Test hook: local keys in place of Google's, for signed Pub/Sub pushes. */
   pushJwks?: JWTVerifyGetKey;
+  /** Test hook: a fake model. Otherwise OpenAI when OPENAI_API_KEY is set, else AI is off (null). */
+  llm?: LlmProvider | null;
 }
 
 declare module "fastify" {
@@ -98,11 +102,18 @@ export async function buildApp(deps: AppDeps, options: { logger?: boolean } = {}
   await app.register(healthRoutes);
   await app.register(
     async (v1) => {
-      await v1.register(meRoutes);
       await v1.register(authRoutes, { providers: createOidcProviders(config, deps.oidc) });
       const mailProviders = deps.mailProviders ?? createMailProviders(config);
       await v1.register(mailboxRoutes, { providers: mailProviders, syncQueue });
       await v1.register(threadRoutes, { providers: mailProviders, actionQueue });
+      const llm =
+        deps.llm !== undefined
+          ? deps.llm
+          : config.ai.enabled
+            ? createOpenAiProvider({ apiKey: config.ai.apiKey!, project: config.ai.project })
+            : null;
+      await v1.register(assistRoutes, { providers: mailProviders, llm });
+      await v1.register(meRoutes, { aiEnabled: llm !== null });
       await v1.register(messageRoutes, { providers: mailProviders, sendQueue });
       await v1.register(notificationRoutes);
       await v1.register(eventRoutes);

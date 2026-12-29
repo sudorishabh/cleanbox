@@ -1,0 +1,125 @@
+{
+  "id": "s-sow-scope-change",
+  "account": "consulting",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Re: Change order CO-3: adding Mexico to the market study",
+  "messages": [
+    {
+      "from": {
+        "name": "Kofi Mensah",
+        "email": "kofi.mensah@halberdfinch.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex@morganadvisory.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-05T15:00:00.000Z",
+      "fromMe": false,
+      "text": "Hi Alex,\n\nLeadership wants to add Mexico to the market-entry study alongside Brazil and Colombia. Could you send a change order with the extra cost and any timeline impact? We still need the final report by February 26.\n\nKofi\n\n-- \nKofi Mensah\nStrategy Lead, Halberd & Finch"
+    },
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex@morganadvisory.co"
+      },
+      "to": [
+        {
+          "name": "Kofi Mensah",
+          "email": "kofi.mensah@halberdfinch.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-06T10:00:00.000Z",
+      "fromMe": true,
+      "text": "Hi Kofi,\n\nHappy to. A third market means about ten more expert interviews and another regulatory review. My estimate is $14,500 additional and two more weeks, which would put the final report at March 12. Is February 26 a hard date?\n\nAlex"
+    },
+    {
+      "from": {
+        "name": "Kofi Mensah",
+        "email": "kofi.mensah@halberdfinch.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex@morganadvisory.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-07T16:00:00.000Z",
+      "fromMe": false,
+      "text": "February 26 is our board pre-read date, so we need at least Brazil and Colombia by then. Mexico could follow later if that makes the timeline work.\n\nKofi\n\nOn Wed, Jan 6, 2027 at 10:00 AM Alex Morgan <alex@morganadvisory.co> wrote:\n> Hi Kofi,\n>\n> Happy to. A third market means about ten more expert interviews and another regulatory review. My estimate is $14,500 additional and two more weeks, which would put the final report at March 12. Is February 26 a hard date?\n>\n> Alex"
+    },
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex@morganadvisory.co"
+      },
+      "to": [
+        {
+          "name": "Kofi Mensah",
+          "email": "kofi.mensah@halberdfinch.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-08T11:00:00.000Z",
+      "fromMe": true,
+      "text": "Then let's split it. The final report for Brazil and Colombia stays on February 26, and a Mexico addendum follows by March 19; I've added a week because the interview pool in Mexico is harder to reach. The fee is unchanged at $14,500. Change order CO-3 is attached for signature.\n\nAlex"
+    },
+    {
+      "from": {
+        "name": "Kofi Mensah",
+        "email": "kofi.mensah@halberdfinch.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex@morganadvisory.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-12T13:00:00.000Z",
+      "fromMe": false,
+      "text": "Signed CO-3 is attached. One request: please invoice the $14,500 on delivery of the Mexico addendum rather than upfront, since our finance team prefers to pay against deliverables. Thanks for finding a way to keep the board date intact.\n\nKofi"
+    }
+  ],
+  "key_facts": [
+    {
+      "fact": "Mexico added via change order CO-3 for $14,500",
+      "any_of": [
+        "14,500",
+        "14.5k",
+        "14500"
+      ]
+    },
+    {
+      "fact": "Brazil and Colombia report stays due February 26",
+      "any_of": [
+        "February 26",
+        "Feb 26",
+        "26 February",
+        "26 Feb"
+      ]
+    },
+    {
+      "fact": "Mexico addendum due by March 19",
+      "any_of": [
+        "March 19",
+        "Mar 19",
+        "19 March",
+        "19 Mar"
+      ]
+    },
+    {
+      "fact": "Invoice the $14,500 on delivery of the addendum, not upfront",
+      "any_of": [
+        "on delivery",
+        "upon delivery",
+        "not upfront",
+        "rather than upfront"
+      ]
+    }
+  ]
+}

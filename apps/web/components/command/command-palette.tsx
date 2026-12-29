@@ -29,7 +29,10 @@ import { useUiStore } from "@/stores/ui-store";
 /** cmdk value for the natural-language search row; the custom filter always keeps it visible. */
 const NL_SEARCH_VALUE = "__natural-language-search__";
 
-/** Debounced natural-language parse so the user sees chips before searching. */
+/**
+ * Debounced natural-language parse so the user sees chips before searching. With real mail
+ * each parse is a model call, so it waits for a pause in typing.
+ */
 function useParsedSearch(text: string) {
   const [result, setResult] = useState<{ text: string; filter: ThreadFilter } | null>(null);
   useEffect(() => {
@@ -37,7 +40,7 @@ function useParsedSearch(text: string) {
     if (trimmed.length < 3) return;
     const id = setTimeout(() => {
       void emailService.parseSearch(trimmed).then((filter) => setResult({ text: trimmed, filter }));
-    }, 250);
+    }, 600);
     return () => clearTimeout(id);
   }, [text]);
   const trimmed = text.trim();

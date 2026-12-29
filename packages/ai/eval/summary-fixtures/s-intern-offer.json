@@ -1,0 +1,112 @@
+{
+  "id": "s-intern-offer",
+  "account": "work",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Re: Summer data intern: final decision",
+  "messages": [
+    {
+      "from": {
+        "name": "Rachel Kim",
+        "email": "rachel.kim@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-07T10:00:00.000Z",
+      "fromMe": false,
+      "text": "Hi Alex,\n\nBoth finalists for the summer data intern role have finished interviews. Panel scores: Mei Tanaka 4.4 and Arjun Pillai 4.1. Both are available June 7 to August 27. The proposed stipend is $4,200 a month. Which one should we offer, and do you approve the stipend?\n\nRachel"
+    },
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex.morgan@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Rachel Kim",
+          "email": "rachel.kim@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-08T11:00:00.000Z",
+      "fromMe": true,
+      "text": "Let's offer Mei. Her SQL exercise was the strongest we've seen this cycle, and the panel notes on her communication were excellent. The stipend is approved. Could we keep Arjun warm in case Mei declines? He was a close second and I'd happily take him.\n\nAlex"
+    },
+    {
+      "from": {
+        "name": "Rachel Kim",
+        "email": "rachel.kim@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-11T14:00:00.000Z",
+      "fromMe": false,
+      "text": "Great. The offer to Mei goes out Thursday, January 14, with a one-week deadline to accept, so January 21. I'll tell Arjun he's our alternate and that we'll update him by the 22nd either way.\n\nRachel\n\nOn Fri, Jan 8, 2027 at 11:00 AM Alex Morgan <alex.morgan@northwindlabs.co> wrote:\n> Let's offer Mei. Her SQL exercise was the strongest we've seen this cycle, and the panel notes on her communication were excellent. The stipend is approved. Could we keep Arjun warm in case Mei declines? He was a close second and I'd happily take him.\n>\n> Alex"
+    },
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex.morgan@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Rachel Kim",
+          "email": "rachel.kim@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-11T15:00:00.000Z",
+      "fromMe": true,
+      "text": "Sounds right. Please add a note in the offer that her manager will be Felix and that we'll ship her laptop the week before her June 7 start, so she can get set up before day one. Thanks for running such a smooth process.\n\nAlex"
+    }
+  ],
+  "key_facts": [
+    {
+      "fact": "Offer goes to Mei Tanaka",
+      "any_of": [
+        "Mei"
+      ]
+    },
+    {
+      "fact": "Stipend of $4,200 a month approved",
+      "any_of": [
+        "4,200",
+        "4.2k",
+        "4200"
+      ]
+    },
+    {
+      "fact": "Offer sent January 14; Mei must accept by January 21",
+      "any_of": [
+        "January 21",
+        "Jan 21",
+        "21 January",
+        "21 Jan"
+      ]
+    },
+    {
+      "fact": "Arjun Pillai is the alternate",
+      "any_of": [
+        "Arjun"
+      ]
+    },
+    {
+      "fact": "Internship starts June 7",
+      "any_of": [
+        "June 7",
+        "Jun 7",
+        "7 June",
+        "7 Jun"
+      ]
+    }
+  ]
+}

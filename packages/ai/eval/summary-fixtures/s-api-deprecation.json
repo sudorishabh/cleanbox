@@ -1,0 +1,139 @@
+{
+  "id": "s-api-deprecation",
+  "account": "work",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Re: Quillstack API v2 sunset",
+  "messages": [
+    {
+      "from": {
+        "name": "Marta Quinn",
+        "email": "marta.quinn@quillstack.io"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-04T16:00:00.000Z",
+      "fromMe": false,
+      "text": "Hi Alex,\n\nA heads-up that Quillstack API v2 will be sunset on March 31, 2027. After that date, v2 calls will return errors. Your account made 1.2 million v2 calls last month, so this will affect you. The migration guide to v3 is attached.\n\nMarta\n\n-- \nMarta Quinn\nDeveloper Relations, Quillstack"
+    },
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex.morgan@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Ravi Menon",
+          "email": "ravi.menon@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-05T09:00:00.000Z",
+      "fromMe": true,
+      "text": "Ravi, can you size the migration to Quillstack v3? We use v2 for document parsing in the import flow, so it's on the critical path for every new customer. Marta's migration guide is attached. A rough estimate by Thursday is fine; I mainly need to know whether March 31 is realistic.\n\nAlex"
+    },
+    {
+      "from": {
+        "name": "Ravi Menon",
+        "email": "ravi.menon@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-07T15:00:00.000Z",
+      "fromMe": false,
+      "text": "Sized it: roughly three sprints, mostly because v3 changes pagination and moves auth to OAuth. March 31 is tight given the Q1 roadmap; our earliest realistic done date is about April 9.\n\nRavi\n\nOn Tue, Jan 5, 2027 at 9:00 AM Alex Morgan <alex.morgan@northwindlabs.co> wrote:\n> Ravi, can you size the migration to Quillstack v3? We use v2 for document parsing in the import flow, so it's on the critical path for every new customer. Marta's migration guide is attached. A rough estimate by Thursday is fine; I mainly need to know whether March 31 is realistic.\n>\n> Alex"
+    },
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex.morgan@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Marta Quinn",
+          "email": "marta.quinn@quillstack.io"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-08T10:00:00.000Z",
+      "fromMe": true,
+      "text": "Hi Marta,\n\nThanks for the notice. Our engineering estimate puts our migration at mid-April, because of the pagination and OAuth changes, and we can't pull the work forward without delaying commitments to customers. Is an extension available for existing customers? Even four weeks would make a big difference.\n\nAlex"
+    },
+    {
+      "from": {
+        "name": "Marta Quinn",
+        "email": "marta.quinn@quillstack.io"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-12T14:00:00.000Z",
+      "fromMe": false,
+      "text": "Hi Alex,\n\nGood news: after feedback from several customers, we've moved the v2 sunset for all accounts to April 30, 2027. There are no other changes to the v3 migration guide. Your engineers are also welcome at our migration office hours, Thursdays at 5pm UTC.\n\nMarta"
+    },
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex.morgan@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Ravi Menon",
+          "email": "ravi.menon@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-12T15:30:00.000Z",
+      "fromMe": true,
+      "text": "Ravi, the sunset is now April 30. Please own the migration and keep April 9 as the target, which gives us three weeks of buffer. Let's put it into sprint planning on January 18, and it might be worth joining their Thursday office hours.\n\nAlex"
+    }
+  ],
+  "key_facts": [
+    {
+      "fact": "v2 sunset extended to April 30",
+      "any_of": [
+        "April 30",
+        "Apr 30",
+        "30 April",
+        "30 Apr"
+      ]
+    },
+    {
+      "fact": "Ravi owns the migration",
+      "any_of": [
+        "Ravi"
+      ]
+    },
+    {
+      "fact": "Migration target remains April 9",
+      "any_of": [
+        "April 9",
+        "Apr 9",
+        "9 April",
+        "9 Apr"
+      ]
+    },
+    {
+      "fact": "v3 changes pagination and auth (OAuth), about three sprints",
+      "any_of": [
+        "OAuth",
+        "pagination",
+        "three sprints",
+        "3 sprints"
+      ]
+    }
+  ]
+}

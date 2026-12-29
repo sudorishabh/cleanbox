@@ -90,8 +90,7 @@ Keeping Clearbox and Gmail in step:
   then the bell tells you too. The worker has to be running at the send time.
 - **Google expires the access of apps in Testing after 7 days.** The account then shows as
   disconnected; choose **Reconnect**, which picks up from where sync stopped.
-- **Not yet:** AI writing, summaries and the briefing (Milestone 5), and follow-up reminders
-  (Milestone 7, so "Remind me if no reply" is hidden).
+- **Not yet:** follow-up reminders (Milestone 7, so "Remind me if no reply" is hidden).
 
 #### Gmail push (optional, off by default)
 
@@ -107,24 +106,43 @@ the API and a Pub/Sub topic (Pub/Sub asks for a billing account; its volume here
    URL) and `GOOGLE_PUBSUB_PUSH_SERVICE_ACCOUNT` (its email), then restart. Mailboxes are watched when
    they connect, and the worker renews watches daily. The minute poll keeps running as a safety net.
 
-### Turn on AI sorting
+### Turn on AI sorting and writing
 
 Without an OpenAI key, Clearbox sorts by Gmail's spam and category labels, list headers, invitations
-and receipt patterns. With one, the worker also classifies the conversations those can't sort: the
-type, who should reply (which sets Needs reply, Waiting and FYI), priority, action items and meeting
-times. OpenAI bills each call, so follow [docs/setup/openai.md](docs/setup/openai.md): it sets a
-spending cap, keeps data sharing off and runs the eval before you rely on it.
+and receipt patterns, and hides every AI feature. With one:
+- the worker classifies the conversations those signals can't sort: the type, who should reply (which
+  sets Needs reply, Waiting and FYI), priority, action items and meeting times;
+- the API answers on demand: thread summaries, three suggested replies, full drafts, the composer's
+  rewrite tools, plain-language search ("invoices from acme last month") and the daily briefing.
 
-- **What's sent:** the sender, recipients, subject and date, the last message's own text (quotes and
-  signatures removed, about 1,500 tokens at most) and 300 characters of the message before it.
-  Attachments and whole threads are never sent. Every request uses `store: false`.
+OpenAI bills each call, so follow [docs/setup/openai.md](docs/setup/openai.md): it sets a spending
+cap, keeps data sharing off and runs the evals before you rely on them.
+
+- **What's sent:** never attachments, and every request uses `store: false`. Quotes and signatures
+  are removed first.
+  - Sorting: the sender, recipients, subject and date, the last message's own text (about 1,500
+    tokens at most) and 300 characters of the message before it.
+  - A summary: up to the last 6 messages, about 4,000 tokens. A suggested reply: the last message. A
+    draft: the last 3 messages.
+  - Search: what you typed, today's date, and your account and label names.
+  - The briefing: counts, the top threads' senders, subjects and reasons, and today's meetings. No
+    message text.
 - **What's kept:** the category, priority, a one-line reason, action items and meetings, with token
   counts per day in `ai_usage`. A conversation is classified again only when a new message arrives.
+  Summaries and suggested replies are cached in Redis, encrypted, until the next message (7 days at
+  most). The briefing is stored encrypted for 7 days. Drafts and rewrites aren't kept.
 - **Unsure:** below `AI_UNSURE_THRESHOLD` (0.6) the type chip asks "Is this a task?". Answering, or
   choosing another type, applies it and saves the correction. The model sees your 20 most recent
   corrections, and only yours, when it sorts your next mail.
-- **The eval:** `pnpm --filter @clearbox/ai eval` scores the classifier on 50 fictional threads and
-  reports accuracy per type, latency and cost per email. It makes billed calls, so it never runs in CI.
+- **Limits:** `AI_DAILY_TOKEN_LIMIT_PER_USER` caps each user's tokens per UTC day. Past it, sorting
+  falls back to signals and the on-demand features say "Daily AI limit reached." On-demand AI routes
+  take at most 30 requests a minute from one address.
+- **Time zone:** your browser's time zone is saved when you sign in, so the briefing's "today" and
+  relative dates ("Friday at 3") are read where you are.
+- **The evals:** `pnpm --filter @clearbox/ai eval` scores the classifier on 50 fictional threads
+  (accuracy per type, latency and cost per email). `pnpm --filter @clearbox/ai eval:summary`
+  compares gpt-6-luna and gpt-6.1-sol on 30 fictional threads and writes a side-by-side sheet for
+  you to judge. Both make billed calls, so neither runs in CI.
 
 ### Session secret rotation
 

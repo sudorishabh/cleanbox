@@ -1,0 +1,189 @@
+{
+  "id": "s-contract-redlines",
+  "account": "work",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Re: Fernquill partnership agreement: redlines",
+  "messages": [
+    {
+      "from": {
+        "name": "Valerie Huang",
+        "email": "valerie.huang@fernquillanalytics.com"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-04T15:00:00.000Z",
+      "fromMe": false,
+      "text": "Hi Alex,\n\nAttached is our redline of the partnership agreement. Two main changes from your draft: payment terms of net 60 instead of net 30, and a 12-month auto-renewal clause. We'd like to sign before our board meets on January 21.\n\nBest,\nValerie\n\n-- \nValerie Huang\nHead of Partnerships, Fernquill Analytics"
+    },
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex.morgan@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Valerie Huang",
+          "email": "valerie.huang@fernquillanalytics.com"
+        }
+      ],
+      "cc": [
+        {
+          "name": "Omar Haddad",
+          "email": "omar.haddad@northwindlabs.co"
+        }
+      ],
+      "sentAt": "2027-01-05T10:00:00.000Z",
+      "fromMe": true,
+      "text": "Thanks Valerie. I'm looping in Omar from our legal team. Net 60 is a stretch for us, so let me check with finance before I come back on that point. I'll aim to give you a consolidated response by the end of the week, so we have plenty of time before your board.\n\nAlex"
+    },
+    {
+      "from": {
+        "name": "Omar Haddad",
+        "email": "omar.haddad@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-06T12:00:00.000Z",
+      "fromMe": false,
+      "text": "Alex, from legal's side the auto-renewal is the bigger issue. We don't accept auto-renewal on partnership agreements; renewals need a written amendment. I'd push back hard there. Payment terms are finance's call, not mine, so check those with Leo.\n\nOmar"
+    },
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex.morgan@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Valerie Huang",
+          "email": "valerie.huang@fernquillanalytics.com"
+        }
+      ],
+      "cc": [
+        {
+          "name": "Omar Haddad",
+          "email": "omar.haddad@northwindlabs.co"
+        }
+      ],
+      "sentAt": "2027-01-07T09:30:00.000Z",
+      "fromMe": true,
+      "text": "Valerie, we can't accept auto-renewal, but we'd propose a review meeting 60 days before the term ends. On payment terms, we can meet you at net 45 as a compromise. Let me know if that works on your side.\n\nAlex"
+    },
+    {
+      "from": {
+        "name": "Valerie Huang",
+        "email": "valerie.huang@fernquillanalytics.com"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        }
+      ],
+      "cc": [
+        {
+          "name": "Omar Haddad",
+          "email": "omar.haddad@northwindlabs.co"
+        }
+      ],
+      "sentAt": "2027-01-08T17:00:00.000Z",
+      "fromMe": false,
+      "text": "We can live without auto-renewal if the 60-day review is a firm commitment to meet, not just a courtesy. On terms, our finance team is still asking for net 60, since all our other partners are on 60.\n\nValerie\n\nOn Thu, Jan 7, 2027 at 9:30 AM Alex Morgan <alex.morgan@northwindlabs.co> wrote:\n> Valerie, we can't accept auto-renewal, but we'd propose a review meeting 60 days before the term ends. On payment terms, we can meet you at net 45 as a compromise. Let me know if that works on your side.\n>\n> Alex"
+    },
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex.morgan@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Valerie Huang",
+          "email": "valerie.huang@fernquillanalytics.com"
+        }
+      ],
+      "cc": [
+        {
+          "name": "Omar Haddad",
+          "email": "omar.haddad@northwindlabs.co"
+        }
+      ],
+      "sentAt": "2027-01-11T10:00:00.000Z",
+      "fromMe": true,
+      "text": "Valerie, I've checked with our CFO. Net 45 is our final position, but we can add a 2% early payment discount if you pay within 15 days. I'm happy to make the 60-day review meeting a firm clause in the agreement.\n\nAlex"
+    },
+    {
+      "from": {
+        "name": "Valerie Huang",
+        "email": "valerie.huang@fernquillanalytics.com"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        }
+      ],
+      "cc": [
+        {
+          "name": "Omar Haddad",
+          "email": "omar.haddad@northwindlabs.co"
+        }
+      ],
+      "sentAt": "2027-01-12T16:30:00.000Z",
+      "fromMe": false,
+      "text": "Agreed: net 45 with a 2% discount for payment within 15 days, no auto-renewal, and a mandatory review meeting 60 days before the term ends. Please send the clean version and we'll sign by January 19, so it's done before our board.\n\nValerie"
+    }
+  ],
+  "key_facts": [
+    {
+      "fact": "Payment terms settled at net 45",
+      "any_of": [
+        "net 45",
+        "net-45",
+        "45 days"
+      ]
+    },
+    {
+      "fact": "No auto-renewal",
+      "any_of": [
+        "no auto-renewal",
+        "without auto-renewal",
+        "auto-renewal removed",
+        "auto-renewal dropped"
+      ]
+    },
+    {
+      "fact": "2% early payment discount for payment within 15 days",
+      "any_of": [
+        "2%",
+        "2 percent",
+        "two percent"
+      ]
+    },
+    {
+      "fact": "Mandatory review meeting 60 days before term end",
+      "any_of": [
+        "60-day review",
+        "60 days before",
+        "review meeting"
+      ]
+    },
+    {
+      "fact": "Alex sends the clean version; Fernquill signs by January 19",
+      "any_of": [
+        "January 19",
+        "Jan 19",
+        "19 January",
+        "19 Jan"
+      ]
+    }
+  ]
+}

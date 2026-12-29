@@ -5,9 +5,12 @@ import { ChevronDown } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { AiBadge } from "@/components/common/ai";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useThreadAnswer } from "@/hooks/use-thread-answer";
 import type { Thread } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { emailService } from "@/services";
+import { aiService, emailService } from "@/services";
+import { useAiLive } from "@/stores/session-store";
 import { useInboxStore } from "@/stores/inbox-store";
 import { useSettingsStore } from "@/stores/settings-store";
 
@@ -16,9 +19,16 @@ export function AiSummary({ thread }: { thread: Thread }) {
   const [open, setOpen] = useState(true);
   const enabled = useSettingsStore((s) => s.settings.ai.summaries);
   const replaceThread = useInboxStore((s) => s.replaceThread);
+  const aiLive = useAiLive();
   const insights = thread.insights;
-  // With real mail there are action items now; summaries arrive in Milestone 5.
-  if (!enabled || !insights || (!insights.summary && insights.actionItems.length === 0)) return null;
+  // Sample threads come with a summary; real ones ask for it when opened.
+  const fetched = useThreadAnswer(thread, Boolean(enabled && aiLive && insights && insights.summary === undefined), () =>
+    aiService.getSummary(thread.id),
+  );
+  if (!enabled || !insights) return null;
+  const summary = insights.summary ?? fetched.data ?? null;
+  const pending = fetched.loading || Boolean(fetched.error);
+  if (!summary && !pending && insights.actionItems.length === 0) return null;
 
   const toggleItem = (itemId: string, done: boolean) => {
     replaceThread({
@@ -36,7 +46,7 @@ export function AiSummary({ thread }: { thread: Thread }) {
   return (
     <Collapsible open={open} onOpenChange={setOpen} className="rounded-lg border border-ai-border bg-ai-surface">
       <CollapsibleTrigger className="flex w-full items-center gap-2 rounded-lg px-3.5 py-2.5 text-left">
-        <AiBadge label={insights.summary ? "Summary" : "Action items"} />
+        <AiBadge label={summary || pending ? "Summary" : "Action items"} />
         {insights.actionItems.length > 0 && (
           <span className="text-xs text-muted-foreground">
             · {remaining ? `${remaining} to do` : "All done"}
@@ -48,9 +58,16 @@ export function AiSummary({ thread }: { thread: Thread }) {
         />
       </CollapsibleTrigger>
       <CollapsibleContent className="px-3.5 pb-3.5">
-        {insights.summary && <p className="font-serif text-[15px] leading-relaxed">{insights.summary}</p>}
+        {fetched.loading && (
+          <div className="space-y-2" role="status" aria-label="Summarizing">
+            <Skeleton className="h-4 w-full bg-ai-border/60" />
+            <Skeleton className="h-4 w-4/5 bg-ai-border/60" />
+          </div>
+        )}
+        {fetched.error && <p className="text-sm text-muted-foreground">No summary: {fetched.error}</p>}
+        {summary && <p className="font-serif text-[15px] leading-relaxed">{summary}</p>}
         {insights.actionItems.length > 0 && (
-          <ul className={cn("space-y-1.5", insights.summary && "mt-3")} aria-label="Action items">
+          <ul className={cn("space-y-1.5", (summary || pending) && "mt-3")} aria-label="Action items">
             {insights.actionItems.map((item) => (
               <li key={item.id} className="flex items-start gap-2.5">
                 <Checkbox
