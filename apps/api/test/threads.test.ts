@@ -242,4 +242,56 @@ describe.skipIf(!hasServices)("threads (integration)", () => {
     expect((await t.db.select().from(schema.threads))[0]!.starred).toBe(false);
     expect((await send("PATCH", "/v1/threads", { ids: [id], patch: { bogus: 1 } })).statusCode).toBe(400);
   });
+
+  it("serves the classifier's action items and doubt, and lets items be checked off", async () => {
+    const id = await save("t1", [meta()]);
+    await t.db.update(schema.classifications).set({ unsure: true, confidence: 0.45 }).where(eq(schema.classifications.threadId, id));
+    const [item] = await t.db
+      .insert(schema.actionItems)
+      .values({ userId, threadId: id, text: "Confirm the new time", dueAt: new Date("2027-01-04T10:00:00Z"), source: "ai" })
+      .returning();
+
+    const thread = (await get(`/v1/threads/${id}`)).json() as Thread;
+    expect(thread.insights).toEqual({
+      actionItems: [{ id: item!.id, text: "Confirm the new time", done: false, dueAt: "2027-01-04T10:00:00.000Z" }],
+      categoryConfidence: 0.45,
+      unsure: true,
+    });
+
+    const done = await send("PATCH", `/v1/threads/${id}/action-items/${item!.id}`, { done: true });
+    expect(done.statusCode).toBe(204);
+    expect(((await get("/v1/threads")).json().threads as Thread[])[0]!.insights!.actionItems[0]!.done).toBe(true);
+    expect((await send("PATCH", `/v1/threads/${id}/action-items/${uuidv7()}`, { done: true })).statusCode).toBe(404);
+    expect((await send("PATCH", `/v1/threads/${id}/action-items/${item!.id}`, { done: "yes" })).statusCode).toBe(400);
+  });
+
+  it("applies a correction, keeps it for this user's classifier, and stops asking", async () => {
+    const id = await save("t1", [meta({ from: { name: "Priya", email: "priya@Partner.com" } }), meta({ from: { email: ME }, to: [{ email: "priya@partner.com" }], sentByUser: true, sentAt: hoursAgo(1) })]);
+    await t.db.update(schema.classifications).set({ type: "newsletter", unsure: true, confidence: 0.4, source: "ai" }).where(eq(schema.classifications.threadId, id));
+
+    const res = await send("POST", `/v1/threads/${id}/correction`, { from: { kind: "type", value: "newsletter" }, to: { kind: "type", value: "task" } });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ id, type: "task", insights: { unsure: false, categoryConfidence: 1 } });
+
+    const [c] = await t.db.select().from(schema.classifications).where(eq(schema.classifications.threadId, id));
+    expect(c).toMatchObject({ type: "task", userLockedType: true, source: "user", unsure: false });
+    const feedback = await t.db.select().from(schema.aiFeedback);
+    const fromPriya = (await t.db.select().from(schema.messages).where(eq(schema.messages.threadId, id))).find((m) => !m.isFromMe)!;
+    // About the person who wrote in, by domain only; the subject stays on the message.
+    expect(feedback).toEqual([
+      expect.objectContaining({ userId, mailboxId, messageId: fromPriya.id, senderDomain: "partner.com", field: "type", fromValue: "newsletter", toValue: "task" }),
+    ]);
+
+    const status = await send("POST", `/v1/threads/${id}/correction`, { from: { kind: "status", value: "waiting" }, to: { kind: "status", value: "fyi" } });
+    expect(status.json()).toMatchObject({ status: "fyi" });
+    expect(await t.db.select().from(schema.aiFeedback)).toHaveLength(2);
+  });
+
+  it("rejects a malformed correction or one for a thread that isn't the user's", async () => {
+    const id = await save("t1", [meta()]);
+    expect((await send("POST", `/v1/threads/${id}/correction`, { from: { kind: "type", value: "task" }, to: { kind: "status", value: "fyi" } })).statusCode).toBe(400);
+    expect((await send("POST", `/v1/threads/${id}/correction`, { from: { kind: "type", value: "task" }, to: { kind: "type", value: "bogus" } })).statusCode).toBe(400);
+    expect((await send("POST", `/v1/threads/${uuidv7()}/correction`, { from: { kind: "type", value: null }, to: { kind: "type", value: "task" } })).statusCode).toBe(404);
+    expect(await t.db.select().from(schema.aiFeedback)).toHaveLength(0);
+  });
 });

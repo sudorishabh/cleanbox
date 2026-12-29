@@ -1,6 +1,8 @@
 import { schema } from "@clearbox/db";
 import {
+  aiProgress,
   decryptMailboxTokens,
+  forgetAiProgress,
   forgetBodies,
   mailboxContext,
   startWatch,
@@ -70,6 +72,12 @@ export function toAccount(m: MailboxRow): Account {
     connectedAt: m.connectedAt.toISOString(),
     syncProgress: m.syncProgress ?? null,
   };
+}
+
+/** "Sorting with AI: 120 of 1,840", shown on a synced account while its backlog is classified. */
+export function sortingProgress(p: { done: number; total: number }) {
+  const n = (v: number) => v.toLocaleString("en-US");
+  return { percent: Math.floor((p.done / p.total) * 100), label: `Sorting with AI: ${n(p.done)} of ${n(p.total)}` };
 }
 
 /** "Gmail" for a personal address, otherwise the organization's name from the domain ("acme.com" → "Acme"). */
@@ -160,7 +168,15 @@ export async function mailboxRoutes(
       .from(schema.mailboxes)
       .where(eq(schema.mailboxes.userId, request.session!.userId))
       .orderBy(schema.mailboxes.connectedAt);
-    return rows.map(toAccount);
+    // Once a first sync is read, its backlog is still being sorted by AI: say how far it got.
+    return Promise.all(
+      rows.map(async (row) => {
+        const account = toAccount(row);
+        if (row.syncState !== "synced") return account;
+        const sorting = await aiProgress(redis, row.id);
+        return sorting ? { ...account, syncProgress: sortingProgress(sorting) } : account;
+      }),
+    );
   });
 
   app.post("/mailboxes/connect", { config: limits, preHandler: requireSession }, async (request, reply) => {
@@ -365,6 +381,7 @@ export async function mailboxRoutes(
       });
     });
     await forgetBodies(redis, messageIds.map((m) => m.id));
+    await forgetAiProgress(redis, mailbox.id);
     return reply.status(204).send();
   });
 }

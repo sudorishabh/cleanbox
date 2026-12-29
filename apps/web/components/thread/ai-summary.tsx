@@ -17,7 +17,8 @@ export function AiSummary({ thread }: { thread: Thread }) {
   const enabled = useSettingsStore((s) => s.settings.ai.summaries);
   const replaceThread = useInboxStore((s) => s.replaceThread);
   const insights = thread.insights;
-  if (!enabled || !insights) return null;
+  // With real mail there are action items now; summaries arrive in Milestone 5.
+  if (!enabled || !insights || (!insights.summary && insights.actionItems.length === 0)) return null;
 
   const toggleItem = (itemId: string, done: boolean) => {
     replaceThread({
@@ -35,7 +36,7 @@ export function AiSummary({ thread }: { thread: Thread }) {
   return (
     <Collapsible open={open} onOpenChange={setOpen} className="rounded-lg border border-ai-border bg-ai-surface">
       <CollapsibleTrigger className="flex w-full items-center gap-2 rounded-lg px-3.5 py-2.5 text-left">
-        <AiBadge label="Summary" />
+        <AiBadge label={insights.summary ? "Summary" : "Action items"} />
         {insights.actionItems.length > 0 && (
           <span className="text-xs text-muted-foreground">
             · {remaining ? `${remaining} to do` : "All done"}
@@ -47,9 +48,9 @@ export function AiSummary({ thread }: { thread: Thread }) {
         />
       </CollapsibleTrigger>
       <CollapsibleContent className="px-3.5 pb-3.5">
-        <p className="font-serif text-[15px] leading-relaxed">{insights.summary}</p>
+        {insights.summary && <p className="font-serif text-[15px] leading-relaxed">{insights.summary}</p>}
         {insights.actionItems.length > 0 && (
-          <ul className="mt-3 space-y-1.5" aria-label="Action items">
+          <ul className={cn("space-y-1.5", insights.summary && "mt-3")} aria-label="Action items">
             {insights.actionItems.map((item) => (
               <li key={item.id} className="flex items-start gap-2.5">
                 <Checkbox

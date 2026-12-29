@@ -5,6 +5,7 @@ import { ACTION_STATUSES, EMAIL_TYPES, PRIORITY_LEVELS } from "@clearbox/shared"
 import { and, eq, inArray, ne } from "drizzle-orm";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
+import { CorrectionSchema, recordCorrection } from "../mail/corrections";
 import type { MailProviders } from "../mail/providers";
 import { applyThreadPatch, restoreThreads, sendToProvider, ThreadPatchSchema } from "../mail/thread-edits";
 import { decodeCursor, ThreadReader, type ThreadQuery } from "../mail/threads";
@@ -48,6 +49,8 @@ const IdParams = z.object({ id: z.uuid() });
 const Ids = z.array(z.uuid()).min(1).max(200);
 const PatchBody = z.object({ ids: Ids, patch: ThreadPatchSchema });
 const RestoreBody = z.object({ ids: Ids });
+const ActionItemParams = z.object({ id: z.uuid(), itemId: z.uuid() });
+const ActionItemBody = z.object({ done: z.boolean() }).strict();
 
 export async function threadRoutes(app: FastifyInstance, opts: { providers: MailProviders; actionQueue: ActionQueue }) {
   const { config, db, redis } = app.deps;
@@ -134,7 +137,8 @@ export async function threadRoutes(app: FastifyInstance, opts: { providers: Mail
     }
     // Without the provider, each message shows its stored preview.
     bodies ??= new Map(messages.map((m) => [m.id, reader.messagePreview(m)]));
-    return reader.toThread(row.t, row.c, messages, bodies);
+    const items = await reader.actionItemsOf([id]);
+    return reader.toThread(row.t, row.c, messages, bodies, items.get(id));
   });
 
   app.patch("/threads", { preHandler: requireSession }, async (request) => {
@@ -143,6 +147,48 @@ export async function threadRoutes(app: FastifyInstance, opts: { providers: Mail
     const changed = await applyThreadPatch(db, redis, userId, ids, patch);
     await sendToProvider(redis, opts.actionQueue, changed.jobs);
     return reader.byIds(userId, changed.ids);
+  });
+
+  /**
+   * "Not a newsletter", "It's actually a task", or "Yes" to "Is this a task?": applies the
+   * change like an edit, and keeps it as an example for this user's classifier only.
+   */
+  app.post("/threads/:id/correction", { preHandler: requireSession }, async (request) => {
+    const { id } = IdParams.parse(request.params);
+    const correction = CorrectionSchema.parse(request.body);
+    const userId = request.session!.userId;
+    const patch = correction.to.kind === "status" ? { status: correction.to.value } : { type: correction.to.value };
+    const changed = await applyThreadPatch(db, redis, userId, [id], patch);
+    if (changed.ids.length === 0) throw new HttpError(404, "not_found", "That conversation isn't here any more.");
+    if (correction.to.kind === "type") {
+      // The user decided, so the classifier's doubt no longer applies.
+      await db
+        .update(schema.classifications)
+        .set({ unsure: false, confidence: 1, source: "user", reason: "You chose this category." })
+        .where(eq(schema.classifications.threadId, id));
+    }
+    await recordCorrection(db, userId, id, correction);
+    await sendToProvider(redis, opts.actionQueue, changed.jobs);
+    const [thread] = await reader.byIds(userId, [id]);
+    return thread;
+  });
+
+  app.patch("/threads/:id/action-items/:itemId", { preHandler: requireSession }, async (request, reply) => {
+    const { id, itemId } = ActionItemParams.parse(request.params);
+    const { done } = ActionItemBody.parse(request.body);
+    const updated = await db
+      .update(schema.actionItems)
+      .set({ done })
+      .where(
+        and(
+          eq(schema.actionItems.id, itemId),
+          eq(schema.actionItems.threadId, id),
+          eq(schema.actionItems.userId, request.session!.userId),
+        ),
+      )
+      .returning({ id: schema.actionItems.id });
+    if (updated.length === 0) throw new HttpError(404, "not_found", "That action item isn't here any more.");
+    return reply.code(204).send();
   });
 
   app.post("/threads/restore", { preHandler: requireSession }, async (request) => {

@@ -52,7 +52,8 @@ export function CategoryCorrection({ thread }: { thread: Thread }) {
   }
 
   if (!type) return null;
-  const unsure = autoCategorize && (thread.insights?.categoryConfidence ?? 1) < 0.7;
+  // The server says when its classifier wasn't sure; sample data goes by confidence.
+  const unsure = autoCategorize && (thread.insights?.unsure ?? (thread.insights?.categoryConfidence ?? 1) < 0.7);
 
   return (
     <>
@@ -87,7 +88,7 @@ export function CategoryCorrection({ thread }: { thread: Thread }) {
             variant="ghost"
             onClick={() => {
               // Confirming is a correction to the same type: it saves and stops asking.
-              replaceThread({ ...thread, insights: thread.insights && { ...thread.insights, categoryConfidence: 1 } });
+              replaceThread({ ...thread, insights: thread.insights && { ...thread.insights, categoryConfidence: 1, unsure: false } });
               void correct(type);
             }}
           >
