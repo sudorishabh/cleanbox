@@ -36,6 +36,20 @@
       "when": 1798538427684,
       "tag": "0004_timers_and_invitations",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798541471430,
+      "tag": "0005_seal_derived_content_expand",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798541474737,
+      "tag": "0006_seal_derived_content_contract",
+      "breakpoints": true
     }
   ]
 }
