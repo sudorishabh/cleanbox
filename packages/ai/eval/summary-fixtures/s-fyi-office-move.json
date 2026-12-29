@@ -1,0 +1,105 @@
+{
+  "id": "s-fyi-office-move",
+  "account": "work",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Office move to the 4th floor: what to expect",
+  "messages": [
+    {
+      "from": {
+        "name": "Carmen Ruiz",
+        "email": "carmen.ruiz@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Northwind Staff",
+          "email": "all-staff@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-08T12:00:00.000Z",
+      "fromMe": false,
+      "text": "Hi everyone,\n\nThe move from the 2nd floor to the newly renovated 4th floor happens on Saturday, January 23. Movers will pack shared areas, kitchens and meeting rooms. Please pack your own desk into the crates provided by end of day Friday, January 22, and label them with your name. Badges will be reprogrammed automatically over the weekend, so there's nothing you need to do there.\n\nThanks,\nCarmen\n\n-- \nCarmen Ruiz\nWorkplace & Facilities"
+    },
+    {
+      "from": {
+        "name": "Carmen Ruiz",
+        "email": "carmen.ruiz@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Northwind Staff",
+          "email": "all-staff@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-11T09:30:00.000Z",
+      "fromMe": false,
+      "text": "Small update on the move: crates will be delivered to every desk on Wednesday, January 20. Parking arrangements are unchanged. The room booking system switches to the new 4th floor room names on Monday, January 25, so recurring meetings will be moved automatically.\n\nCarmen"
+    },
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex.morgan@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Carmen Ruiz",
+          "email": "carmen.ruiz@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-11T10:15:00.000Z",
+      "fromMe": true,
+      "text": "Thanks Carmen, this is really clear. Quick question: my team has two large monitors on loan from IT for the design review room. Should we pack those in our crates, or leave them where they are for IT to handle?\n\nAlex"
+    },
+    {
+      "from": {
+        "name": "Carmen Ruiz",
+        "email": "carmen.ruiz@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-11T11:00:00.000Z",
+      "fromMe": false,
+      "text": "Good question. Leave them where they are. IT is moving all loaned equipment separately and will set the monitors up in the new design review room on the 4th floor before Monday morning. No action needed from your team beyond packing desks.\n\nCarmen\n\nOn Mon, Jan 11, 2027 at 10:15 AM Alex Morgan <alex.morgan@northwindlabs.co> wrote:\n> Thanks Carmen, this is really clear. Quick question: my team has two large monitors on loan from IT for the design review room. Should we pack those in our crates, or leave them where they are for IT to handle?\n>\n> Alex"
+    }
+  ],
+  "key_facts": [
+    {
+      "fact": "Office moves to the 4th floor on Saturday, January 23",
+      "any_of": [
+        "January 23",
+        "Jan 23",
+        "23 January",
+        "23 Jan"
+      ]
+    },
+    {
+      "fact": "Desks must be packed by end of day Friday, January 22",
+      "any_of": [
+        "January 22",
+        "Jan 22",
+        "22 January",
+        "22 Jan"
+      ]
+    },
+    {
+      "fact": "Destination is the 4th floor",
+      "any_of": [
+        "4th floor",
+        "fourth floor"
+      ]
+    },
+    {
+      "fact": "Loaned monitors stay put; IT moves them",
+      "any_of": [
+        "monitor"
+      ]
+    }
+  ]
+}

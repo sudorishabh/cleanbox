@@ -1,0 +1,132 @@
+{
+  "id": "s-workshop-agenda",
+  "account": "consulting",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Re: Strategy workshop format",
+  "messages": [
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex@morganadvisory.co"
+      },
+      "to": [
+        {
+          "name": "Lucia Romero",
+          "email": "lucia.romero@ashgrovehousing.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-05T09:00:00.000Z",
+      "fromMe": true,
+      "text": "Hi Lucia,\n\nI'm proposing two half-day sessions for the strategy workshop, on January 27 and 28, 9am to 1pm each day. Day one would focus on diagnosis and day two on options and the roadmap. The format works for up to 15 people.\n\nBest,\nAlex"
+    },
+    {
+      "from": {
+        "name": "Lucia Romero",
+        "email": "lucia.romero@ashgrovehousing.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex@morganadvisory.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-06T14:00:00.000Z",
+      "fromMe": false,
+      "text": "Hi Alex,\n\nThe half-days work for most of the team, but our CEO, Patrick, is only in town on the 28th. Could we compress everything into a single full day on January 28 instead?\n\nLucia\n\n-- \nLucia Romero\nDirector of Strategy, Ashgrove Housing"
+    },
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex@morganadvisory.co"
+      },
+      "to": [
+        {
+          "name": "Lucia Romero",
+          "email": "lucia.romero@ashgrovehousing.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-06T17:00:00.000Z",
+      "fromMe": true,
+      "text": "Yes, a full day on January 28 works, 9am to 5pm. I'll restructure it: diagnosis in the morning, options and roadmap after lunch. We'll lose a little depth, so I'll send a 20-minute pre-read survey to attendees in advance.\n\nAlex\n\nOn Wed, Jan 6, 2027 at 2:00 PM Lucia Romero <lucia.romero@ashgrovehousing.co> wrote:\n> Hi Alex,\n>\n> The half-days work for most of the team, but our CEO, Patrick, is only in town on the 28th. Could we compress everything into a single full day on January 28 instead?\n>\n> Lucia\n>\n> -- \n> Lucia Romero\n> Director of Strategy, Ashgrove Housing"
+    },
+    {
+      "from": {
+        "name": "Lucia Romero",
+        "email": "lucia.romero@ashgrovehousing.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex@morganadvisory.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-11T11:00:00.000Z",
+      "fromMe": false,
+      "text": "Thank you. The final list is 12 attendees, including Patrick. We'll host in our boardroom on Fenwick Street and provide lunch. Could the survey go out by January 18 so people have a full week to complete it? I'll chase anyone who hasn't responded.\n\nLucia"
+    },
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex@morganadvisory.co"
+      },
+      "to": [
+        {
+          "name": "Lucia Romero",
+          "email": "lucia.romero@ashgrovehousing.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-11T13:00:00.000Z",
+      "fromMe": true,
+      "text": "Yes, the survey will go out on January 18. I'll bring printed materials for 12, and I'll need a projector and two flipcharts in the room. Could someone let me in at 8:15am so I can set up before people arrive?\n\nAlex"
+    }
+  ],
+  "key_facts": [
+    {
+      "fact": "Workshop is now a single full day on January 28, not two half-days",
+      "any_of": [
+        "full day",
+        "full-day",
+        "single day",
+        "one day"
+      ]
+    },
+    {
+      "fact": "Date is January 28",
+      "any_of": [
+        "January 28",
+        "Jan 28",
+        "28 January",
+        "28 Jan"
+      ]
+    },
+    {
+      "fact": "12 attendees including the CEO, Patrick",
+      "any_of": [
+        "12 attendees",
+        "twelve attendees",
+        "12 people"
+      ]
+    },
+    {
+      "fact": "Alex sends the pre-read survey by January 18",
+      "any_of": [
+        "January 18",
+        "Jan 18",
+        "18 January",
+        "18 Jan"
+      ]
+    },
+    {
+      "fact": "Alex needs a projector and two flipcharts",
+      "any_of": [
+        "projector",
+        "flipchart"
+      ]
+    }
+  ]
+}

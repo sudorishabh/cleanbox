@@ -1,0 +1,89 @@
+{
+  "id": "s-reference-check",
+  "account": "work",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Re: Reference for Priscilla Vance",
+  "messages": [
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex.morgan@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Bernard Okoye",
+          "email": "bernard.okoye@tessellio.com"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-08T14:00:00.000Z",
+      "fromMe": true,
+      "text": "Hi Bernard,\n\nPriscilla Vance listed you as a reference for a Senior Product Analyst role on my team. Would you have 15 minutes this week, or could you answer a few questions by email: her main strengths, areas for growth, and whether you'd hire her again?\n\nThanks,\nAlex Morgan"
+    },
+    {
+      "from": {
+        "name": "Bernard Okoye",
+        "email": "bernard.okoye@tessellio.com"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-11T09:00:00.000Z",
+      "fromMe": false,
+      "text": "Hi Alex,\n\nHappy to help. Priscilla reported to me for two years. Her strengths are rigorous experiment design and explaining results clearly to executives; she built our pricing experiment framework. Her growth area: early on she struggled with ambiguous projects that lacked a clear owner, though she improved a lot once we paired her with a product manager. I'd hire her again without hesitation.\n\nBernard\n\nOn Fri, Jan 8, 2027 at 2:00 PM Alex Morgan <alex.morgan@northwindlabs.co> wrote:\n> Hi Bernard,\n>\n> Priscilla Vance listed you as a reference for a Senior Product Analyst role on my team. Would you have 15 minutes this week, or could you answer a few questions by email: her main strengths, areas for growth, and whether you'd hire her again?\n>\n> Thanks,\n> Alex Morgan"
+    },
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex.morgan@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Rachel Kim",
+          "email": "rachel.kim@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-11T11:00:00.000Z",
+      "fromMe": true,
+      "text": "Rachel, the reference from Bernard is strongly positive. The only flag is handling ambiguity, which matches what we saw in the panel and is something we can support. I'm comfortable moving to an offer. Please prepare it at $128,000 base, and I'll call Priscilla on Thursday, January 14 to discuss it.\n\nAlex"
+    }
+  ],
+  "key_facts": [
+    {
+      "fact": "Reference is strongly positive; Bernard would hire her again",
+      "any_of": [
+        "hire her again",
+        "positive",
+        "strong"
+      ]
+    },
+    {
+      "fact": "Growth area is handling ambiguity",
+      "any_of": [
+        "ambigu"
+      ]
+    },
+    {
+      "fact": "Alex is moving to an offer at $128,000 base",
+      "any_of": [
+        "128,000",
+        "128k",
+        "$128"
+      ]
+    },
+    {
+      "fact": "Alex will call Priscilla on Thursday, January 14",
+      "any_of": [
+        "January 14",
+        "Jan 14",
+        "14 January",
+        "14 Jan"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,123 @@
+{
+  "id": "s-podcast-recording",
+  "account": "consulting",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Re: Recording for The Ops Desk",
+  "messages": [
+    {
+      "from": {
+        "name": "Ingrid Solberg",
+        "email": "ingrid@opsdeskpodcast.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex@morganadvisory.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-05T11:00:00.000Z",
+      "fromMe": false,
+      "text": "Hi Alex,\n\nThanks for agreeing to come on The Ops Desk. We'd like to record on Tuesday, January 19 at 3pm GMT, for about 45 minutes, using our browser recording link. The topic is running a one-person advisory practice. Could you send three talking points by January 14?\n\nIngrid\n\n-- \nIngrid Solberg\nHost, The Ops Desk"
+    },
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex@morganadvisory.co"
+      },
+      "to": [
+        {
+          "name": "Ingrid Solberg",
+          "email": "ingrid@opsdeskpodcast.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-06T09:00:00.000Z",
+      "fromMe": true,
+      "text": "Hi Ingrid,\n\nSounds great, and January 19 at 3pm GMT works for me. I'll send the talking points by the 14th. I'm thinking pricing, saying no to work, and building a referral network, unless you'd prefer a different angle.\n\nAlex"
+    },
+    {
+      "from": {
+        "name": "Ingrid Solberg",
+        "email": "ingrid@opsdeskpodcast.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex@morganadvisory.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-11T10:00:00.000Z",
+      "fromMe": false,
+      "text": "Hi Alex, I'm sorry to do this, but my co-host is ill. Could we move to Tuesday, January 26, at the same time, 3pm GMT? That also gives you more time, so the talking points can come by January 21. Your three topics sound perfect.\n\nIngrid\n\nOn Wed, Jan 6, 2027 at 9:00 AM Alex Morgan <alex@morganadvisory.co> wrote:\n> Hi Ingrid,\n>\n> Sounds great, and January 19 at 3pm GMT works for me. I'll send the talking points by the 14th. I'm thinking pricing, saying no to work, and building a referral network, unless you'd prefer a different angle.\n>\n> Alex"
+    },
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex@morganadvisory.co"
+      },
+      "to": [
+        {
+          "name": "Ingrid Solberg",
+          "email": "ingrid@opsdeskpodcast.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-11T12:00:00.000Z",
+      "fromMe": true,
+      "text": "No problem at all. January 26 at 3pm GMT works, and I'll send the talking points by January 21. Should I use my own headset, or would you prefer to send a microphone so the audio is consistent? I hope your co-host feels better soon.\n\nAlex"
+    },
+    {
+      "from": {
+        "name": "Ingrid Solberg",
+        "email": "ingrid@opsdeskpodcast.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex@morganadvisory.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-12T09:00:00.000Z",
+      "fromMe": false,
+      "text": "Brilliant, the invite is updated. We'll courier a USB mic to your office by January 22, and please keep it, it's yours. The episode is planned to publish on February 9, and we'll send you the link and a short clip to share that morning.\n\nIngrid"
+    }
+  ],
+  "key_facts": [
+    {
+      "fact": "Recording moved to Tuesday, January 26 at 3pm GMT",
+      "any_of": [
+        "January 26",
+        "Jan 26",
+        "26 January",
+        "26 Jan"
+      ]
+    },
+    {
+      "fact": "Talking points now due January 21",
+      "any_of": [
+        "January 21",
+        "Jan 21",
+        "21 January",
+        "21 Jan"
+      ]
+    },
+    {
+      "fact": "A USB mic is being couriered by January 22",
+      "any_of": [
+        "mic"
+      ]
+    },
+    {
+      "fact": "Episode publishes February 9",
+      "any_of": [
+        "February 9",
+        "Feb 9",
+        "9 February",
+        "9 Feb"
+      ]
+    }
+  ]
+}

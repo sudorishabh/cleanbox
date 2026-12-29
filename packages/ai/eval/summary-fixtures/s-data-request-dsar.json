@@ -1,0 +1,124 @@
+{
+  "id": "s-data-request-dsar",
+  "account": "work",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Re: Data subject access request DSAR-0142",
+  "messages": [
+    {
+      "from": {
+        "name": "Kat Lindqvist",
+        "email": "kat.lindqvist@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        }
+      ],
+      "cc": [
+        {
+          "name": "Omar Haddad",
+          "email": "omar.haddad@northwindlabs.co"
+        }
+      ],
+      "sentAt": "2027-01-08T09:00:00.000Z",
+      "fromMe": false,
+      "text": "Hi Alex,\n\nWe received a data subject access request, DSAR-0142, from a former customer user today, January 8. We have one month to respond, so our deadline is February 8. Your team owns the product database. Could you produce an export of all records tied to the user's ID by January 27, so legal has time to review it?\n\nKat\n\n-- \nKat Lindqvist\nPrivacy Lead"
+    },
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex.morgan@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Kat Lindqvist",
+          "email": "kat.lindqvist@northwindlabs.co"
+        }
+      ],
+      "cc": [
+        {
+          "name": "Omar Haddad",
+          "email": "omar.haddad@northwindlabs.co"
+        }
+      ],
+      "sentAt": "2027-01-08T15:00:00.000Z",
+      "fromMe": true,
+      "text": "Yes, we can do that. Two questions before we start: should the export include internal support notes, and should it include the fraud risk score we calculate for each account? I want to get the scope right the first time.\n\nAlex"
+    },
+    {
+      "from": {
+        "name": "Omar Haddad",
+        "email": "omar.haddad@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        },
+        {
+          "name": "Kat Lindqvist",
+          "email": "kat.lindqvist@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-11T10:00:00.000Z",
+      "fromMe": false,
+      "text": "Include the support ticket history, but exclude the internal legal notes about the dispute with this user, which are privileged. The fraud score must be included, since it's personal data used in decisions about the user.\n\nOmar\n\nOn Fri, Jan 8, 2027 at 3:00 PM Alex Morgan <alex.morgan@northwindlabs.co> wrote:\n> Yes, we can do that. Two questions before we start: should the export include internal support notes, and should it include the fraud risk score we calculate for each account? I want to get the scope right the first time.\n>\n> Alex"
+    },
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex.morgan@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Kat Lindqvist",
+          "email": "kat.lindqvist@northwindlabs.co"
+        },
+        {
+          "name": "Omar Haddad",
+          "email": "omar.haddad@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-11T12:00:00.000Z",
+      "fromMe": true,
+      "text": "Understood. The export will include profile data, activity logs, support tickets and the fraud score, and will exclude the privileged legal notes. I'll deliver it to Kat by January 27 through the secure file share, and I'll flag anything that looks ambiguous for legal to decide.\n\nAlex"
+    }
+  ],
+  "key_facts": [
+    {
+      "fact": "Response deadline is February 8",
+      "any_of": [
+        "February 8",
+        "Feb 8",
+        "8 February",
+        "8 Feb"
+      ]
+    },
+    {
+      "fact": "Alex delivers the export to Kat by January 27",
+      "any_of": [
+        "January 27",
+        "Jan 27",
+        "27 January",
+        "27 Jan"
+      ]
+    },
+    {
+      "fact": "The fraud score must be included",
+      "any_of": [
+        "fraud score"
+      ]
+    },
+    {
+      "fact": "Privileged internal legal notes are excluded",
+      "any_of": [
+        "legal notes",
+        "exclud",
+        "privileged"
+      ]
+    }
+  ]
+}

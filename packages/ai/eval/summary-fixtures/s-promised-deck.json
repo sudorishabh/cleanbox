@@ -1,0 +1,91 @@
+{
+  "id": "s-promised-deck",
+  "account": "consulting",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Re: Follow-up from Tuesday's pricing session",
+  "messages": [
+    {
+      "from": {
+        "name": "Harriet Osei",
+        "email": "harriet.osei@kestrelbayoutfitters.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex@morganadvisory.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-07T15:30:00.000Z",
+      "fromMe": false,
+      "text": "Hi Alex,\n\nThanks for Tuesday's session. The team found the tiered wholesale model compelling. Before our leadership meeting on January 19, could you send a revised pricing deck with the three tiers we discussed and the wholesale case study you mentioned? Also, could you confirm whether a rollout could realistically start in Q2?\n\nBest,\nHarriet"
+    },
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex@morganadvisory.co"
+      },
+      "to": [
+        {
+          "name": "Harriet Osei",
+          "email": "harriet.osei@kestrelbayoutfitters.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-08T10:10:00.000Z",
+      "fromMe": true,
+      "text": "Hi Harriet,\n\nGlad it landed. I'll send the revised deck with the three-tier structure (Core, Plus and Partner) and the wholesale case study by Friday, January 15, so you have the weekend to review it. Yes, a Q2 rollout is realistic if we sign off on the tiers by the end of February.\n\nAlex\n\nOn Thu, Jan 7, 2027 at 3:30 PM Harriet Osei <harriet.osei@kestrelbayoutfitters.co> wrote:\n> Hi Alex,\n>\n> Thanks for Tuesday's session. The team found the tiered wholesale model compelling. Before our leadership meeting on January 19, could you send a revised pricing deck with the three tiers we discussed and the wholesale case study you mentioned? Also, could you confirm whether a rollout could realistically start in Q2?\n>\n> Best,\n> Harriet"
+    },
+    {
+      "from": {
+        "name": "Harriet Osei",
+        "email": "harriet.osei@kestrelbayoutfitters.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex@morganadvisory.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-12T09:00:00.000Z",
+      "fromMe": false,
+      "text": "Perfect, thank you. One more ask: could the deck also include a one-page summary of the margin impact for each tier? Our CFO, Daniel, will want to see that up front before he engages with anything else. Let me know if that changes your timing.\n\nHarriet"
+    }
+  ],
+  "key_facts": [
+    {
+      "fact": "Alex promised the revised pricing deck and case study by Friday, January 15",
+      "any_of": [
+        "January 15",
+        "Jan 15",
+        "15 January",
+        "15 Jan"
+      ]
+    },
+    {
+      "fact": "Deck covers three tiers: Core, Plus and Partner",
+      "any_of": [
+        "three tiers",
+        "three-tier",
+        "3 tiers",
+        "3-tier"
+      ]
+    },
+    {
+      "fact": "Harriet now also wants a one-page margin impact summary per tier for the CFO",
+      "any_of": [
+        "margin"
+      ]
+    },
+    {
+      "fact": "Leadership meeting is January 19",
+      "any_of": [
+        "January 19",
+        "Jan 19",
+        "19 January",
+        "19 Jan"
+      ]
+    }
+  ]
+}

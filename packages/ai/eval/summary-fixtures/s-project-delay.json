@@ -1,0 +1,144 @@
+{
+  "id": "s-project-delay",
+  "account": "consulting",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Re: Claims data migration: phase 2 timeline",
+  "messages": [
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex@morganadvisory.co"
+      },
+      "to": [
+        {
+          "name": "Bilal Chaudhry",
+          "email": "bilal.chaudhry@marrowfieldinsurance.co"
+        }
+      ],
+      "cc": [
+        {
+          "name": "Grace Liu",
+          "email": "grace@morganadvisory.co"
+        }
+      ],
+      "sentAt": "2027-01-05T10:00:00.000Z",
+      "fromMe": true,
+      "text": "Hi Bilal,\n\nA reminder that phase 2, migrating the historical claims, needs read access to the legacy claims API by January 11 if we're going to hold the February 12 go-live. Can you confirm the access request is on track with your team?\n\nAlex"
+    },
+    {
+      "from": {
+        "name": "Bilal Chaudhry",
+        "email": "bilal.chaudhry@marrowfieldinsurance.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex@morganadvisory.co"
+        }
+      ],
+      "cc": [
+        {
+          "name": "Grace Liu",
+          "email": "grace@morganadvisory.co"
+        }
+      ],
+      "sentAt": "2027-01-07T15:20:00.000Z",
+      "fromMe": false,
+      "text": "Alex,\n\nThe security review for that API access is taking longer than we planned. Realistically the earliest I can get it to you is January 25. I'm sorry; I know this squeezes your plan, and I'll tell you right away if anything changes.\n\nBilal\n\n-- \nBilal Chaudhry\nIT Director, Marrowfield Insurance"
+    },
+    {
+      "from": {
+        "name": "Grace Liu",
+        "email": "grace@morganadvisory.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex@morganadvisory.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-08T09:00:00.000Z",
+      "fromMe": false,
+      "text": "Alex, I've reworked the plan. With access on January 25, the migration needs about three weeks plus a one-week parallel run, so the earliest go-live would be Monday, February 22. Want me to share that with Bilal, or would you rather send it yourself?\n\nGrace"
+    },
+    {
+      "from": {
+        "name": "Bilal Chaudhry",
+        "email": "bilal.chaudhry@marrowfieldinsurance.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex@morganadvisory.co"
+        }
+      ],
+      "cc": [
+        {
+          "name": "Grace Liu",
+          "email": "grace@morganadvisory.co"
+        }
+      ],
+      "sentAt": "2027-01-11T11:40:00.000Z",
+      "fromMe": false,
+      "text": "Alex, more bad news, unfortunately. The review now also needs our CISO's sign-off, and she's travelling, so API access won't be ready until February 1. I'd rather give you a date I'm confident in than slip again. Apologies to you and Grace.\n\nBilal"
+    },
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex@morganadvisory.co"
+      },
+      "to": [
+        {
+          "name": "Bilal Chaudhry",
+          "email": "bilal.chaudhry@marrowfieldinsurance.co"
+        }
+      ],
+      "cc": [
+        {
+          "name": "Grace Liu",
+          "email": "grace@morganadvisory.co"
+        }
+      ],
+      "sentAt": "2027-01-12T10:00:00.000Z",
+      "fromMe": true,
+      "text": "Thanks for the clarity, Bilal. With access on the first of February, Grace's plan puts go-live at Friday, March 5. Our fixed fee doesn't change, and we'll absorb Grace's standby time. Could you confirm the new date with your steering committee by January 20?\n\nAlex\n\nOn Mon, Jan 11, 2027 at 11:40 AM Bilal Chaudhry <bilal.chaudhry@marrowfieldinsurance.co> wrote:\n> Alex, more bad news, unfortunately. The review now also needs our CISO's sign-off, and she's travelling, so API access won't be ready until February 1. I'd rather give you a date I'm confident in than slip again. Apologies to you and Grace.\n>\n> Bilal"
+    }
+  ],
+  "key_facts": [
+    {
+      "fact": "Phase 2 go-live moves to Friday, March 5",
+      "any_of": [
+        "March 5",
+        "Mar 5",
+        "5 March",
+        "5 Mar"
+      ]
+    },
+    {
+      "fact": "Cause: API access delayed by the security review needing CISO sign-off",
+      "any_of": [
+        "CISO",
+        "security review"
+      ]
+    },
+    {
+      "fact": "The fixed fee is unchanged",
+      "any_of": [
+        "fixed fee",
+        "fee doesn't change",
+        "no extra",
+        "no additional"
+      ]
+    },
+    {
+      "fact": "Bilal should confirm the new date with the steering committee by January 20",
+      "any_of": [
+        "January 20",
+        "Jan 20",
+        "20 January",
+        "20 Jan"
+      ]
+    }
+  ]
+}

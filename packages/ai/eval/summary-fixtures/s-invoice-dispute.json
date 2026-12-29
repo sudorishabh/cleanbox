@@ -1,0 +1,131 @@
+{
+  "id": "s-invoice-dispute",
+  "account": "consulting",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Re: Invoice MA-2041 query",
+  "messages": [
+    {
+      "from": {
+        "name": "Nadia Brooks",
+        "email": "nadia.brooks@sablewoodpartners.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex@morganadvisory.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-05T10:20:00.000Z",
+      "fromMe": false,
+      "text": "Hi Alex,\n\nWe've received invoice MA-2041 for $12,600 covering December. Our project lead, Tom, believes 8 of the 56 hours billed were for steering committee prep that was meant to be included in the fixed workshop fee. Could you take a look before we process payment? Our payment run is on the 29th of each month.\n\nKind regards,\nNadia\n\n-- \nNadia Brooks\nFinance, Sablewood Partners"
+    },
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex@morganadvisory.co"
+      },
+      "to": [
+        {
+          "name": "Nadia Brooks",
+          "email": "nadia.brooks@sablewoodpartners.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-06T09:00:00.000Z",
+      "fromMe": true,
+      "text": "Hi Nadia,\n\nThanks for flagging this rather than just holding the payment. I'll check my time records against the statement of work and come back to you by Friday with a clear answer and, if needed, a corrected invoice.\n\nBest,\nAlex"
+    },
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex@morganadvisory.co"
+      },
+      "to": [
+        {
+          "name": "Nadia Brooks",
+          "email": "nadia.brooks@sablewoodpartners.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-08T15:45:00.000Z",
+      "fromMe": true,
+      "text": "Hi Nadia,\n\nI've reviewed the records. Tom is partly right: six of those hours were steering committee prep covered by the workshop fee, while the other two were a separate data request he made on December 14. I'll credit the six hours, which is $1,350, and reissue the invoice.\n\nBest,\nAlex"
+    },
+    {
+      "from": {
+        "name": "Nadia Brooks",
+        "email": "nadia.brooks@sablewoodpartners.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex@morganadvisory.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-11T11:10:00.000Z",
+      "fromMe": false,
+      "text": "Thanks Alex, that seems fair, and Tom agrees the two hours for the data request are billable. Please send the revised invoice when you can and we'll include it in the January 29 payment run.\n\nNadia\n\nOn Fri, Jan 8, 2027 at 3:45 PM Alex Morgan <alex@morganadvisory.co> wrote:\n> Hi Nadia,\n>\n> I've reviewed the records. Tom is partly right: six of those hours were steering committee prep covered by the workshop fee, while the other two were a separate data request he made on December 14. I'll credit the six hours, which is $1,350, and reissue the invoice.\n>\n> Best,\n> Alex"
+    },
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex@morganadvisory.co"
+      },
+      "to": [
+        {
+          "name": "Nadia Brooks",
+          "email": "nadia.brooks@sablewoodpartners.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-11T14:30:00.000Z",
+      "fromMe": true,
+      "text": "Hi Nadia,\n\nRevised invoice MA-2041-R is attached for $11,250, which is 50 hours at $225. Please treat the original MA-2041 as void. Could you confirm it has reached your AP team? It reflects the credit we agreed. Thanks again for raising this early.\n\nThanks,\nAlex"
+    },
+    {
+      "from": {
+        "name": "Nadia Brooks",
+        "email": "nadia.brooks@sablewoodpartners.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex@morganadvisory.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-12T08:50:00.000Z",
+      "fromMe": false,
+      "text": "Received and logged for the January 29 run, and the original has been voided in our system. Payment will go out by bank transfer, and you should see it within two business days after that. Thanks for sorting this out so quickly.\n\nNadia"
+    }
+  ],
+  "key_facts": [
+    {
+      "fact": "Alex credited six hours of steering committee prep, worth $1,350",
+      "any_of": [
+        "1,350",
+        "1350",
+        "six hours"
+      ]
+    },
+    {
+      "fact": "Revised invoice MA-2041-R is $11,250",
+      "any_of": [
+        "11,250",
+        "11.25k",
+        "11250"
+      ]
+    },
+    {
+      "fact": "Payment goes out in the January 29 run",
+      "any_of": [
+        "January 29",
+        "Jan 29",
+        "29 January",
+        "29 Jan"
+      ]
+    }
+  ]
+}

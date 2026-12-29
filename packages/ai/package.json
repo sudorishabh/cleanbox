@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "lint": "eslint .",
-    "eval": "tsx --env-file-if-exists=../../.env eval/run-cli.ts"
+    "eval": "tsx --env-file-if-exists=../../.env eval/run-cli.ts",
+    "eval:summary": "tsx --env-file-if-exists=../../.env eval/summary-cli.ts"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",

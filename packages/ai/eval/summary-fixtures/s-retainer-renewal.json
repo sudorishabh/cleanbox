@@ -1,0 +1,105 @@
+{
+  "id": "s-retainer-renewal",
+  "account": "consulting",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Re: Advisory retainer for 2027",
+  "messages": [
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex@morganadvisory.co"
+      },
+      "to": [
+        {
+          "name": "Simone Achebe",
+          "email": "simone@quarrylinefoods.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-06T10:00:00.000Z",
+      "fromMe": true,
+      "text": "Hi Simone,\n\nOur current retainer, $6,000 a month for 20 hours, ends on January 31. For 2027 I'm proposing $6,500 a month for the same 20 hours, reflecting my updated rate, with unused hours rolling over for one month. It would start on February 1.\n\nBest,\nAlex"
+    },
+    {
+      "from": {
+        "name": "Simone Achebe",
+        "email": "simone@quarrylinefoods.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex@morganadvisory.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-08T16:00:00.000Z",
+      "fromMe": false,
+      "text": "Hi Alex,\n\nThe increase is fine. Two requests: could we fold a quarterly board briefing into the 20 hours, and could invoices come on the 1st of the month instead of the 15th, to match our payment cycle?\n\nSimone\n\n-- \nSimone Achebe\nCOO, Quarryline Foods\n\nOn Wed, Jan 6, 2027 at 10:00 AM Alex Morgan <alex@morganadvisory.co> wrote:\n> Hi Simone,\n>\n> Our current retainer, $6,000 a month for 20 hours, ends on January 31. For 2027 I'm proposing $6,500 a month for the same 20 hours, reflecting my updated rate, with unused hours rolling over for one month. It would start on February 1.\n>\n> Best,\n> Alex"
+    },
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex@morganadvisory.co"
+      },
+      "to": [
+        {
+          "name": "Simone Achebe",
+          "email": "simone@quarrylinefoods.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-11T09:00:00.000Z",
+      "fromMe": true,
+      "text": "Yes to both. The updated agreement is attached: $6,500 a month, 20 hours, one quarterly board briefing included, invoicing on the 1st, starting February 1. I've already signed it on my side, so it just needs your signature before the end of January.\n\nAlex"
+    },
+    {
+      "from": {
+        "name": "Simone Achebe",
+        "email": "simone@quarrylinefoods.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex@morganadvisory.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-12T15:00:00.000Z",
+      "fromMe": false,
+      "text": "Signed and returned, thank you. I've told our finance team to expect the first invoice on February 1. Looking forward to another year of working together, and I'll send dates for the first board briefing once our calendar is set.\n\nSimone"
+    }
+  ],
+  "key_facts": [
+    {
+      "fact": "Retainer renewed at $6,500 a month",
+      "any_of": [
+        "6,500",
+        "6.5k",
+        "6500"
+      ]
+    },
+    {
+      "fact": "Covers 20 hours a month",
+      "any_of": [
+        "20 hours",
+        "twenty hours"
+      ]
+    },
+    {
+      "fact": "New terms start February 1, invoiced on the 1st",
+      "any_of": [
+        "February 1",
+        "Feb 1",
+        "1 February",
+        "1 Feb"
+      ]
+    },
+    {
+      "fact": "A quarterly board briefing is included",
+      "any_of": [
+        "board briefing",
+        "quarterly briefing"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,164 @@
+{
+  "id": "s-timezone-scheduling",
+  "account": "consulting",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Re: Kickoff call: Sydney / London / New York",
+  "messages": [
+    {
+      "from": {
+        "name": "Imogen Clarke",
+        "email": "imogen@tidewellstrategy.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex@morganadvisory.co"
+        },
+        {
+          "name": "Jack Whitlow",
+          "email": "jack.whitlow@coralwyncapital.com"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-06T10:00:00.000Z",
+      "fromMe": false,
+      "text": "Hi Alex and Jack,\n\nLet's find a slot for the kickoff call on the market-entry project. My proposal: Tuesday, January 19 at 9pm London time, which is 4pm in New York and 8am on Wednesday in Sydney. We'd need 60 minutes. Does that work for you both?\n\nImogen"
+    },
+    {
+      "from": {
+        "name": "Jack Whitlow",
+        "email": "jack.whitlow@coralwyncapital.com"
+      },
+      "to": [
+        {
+          "name": "Imogen Clarke",
+          "email": "imogen@tidewellstrategy.co"
+        },
+        {
+          "name": "Alex Morgan",
+          "email": "alex@morganadvisory.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-06T21:30:00.000Z",
+      "fromMe": false,
+      "text": "Hi both,\n\n8am Wednesday in Sydney works for me in principle. Our board calendar for January hasn't been published yet, though, so let me confirm once it's out later this week before we lock anything in. Sorry for the uncertainty.\n\nCheers,\nJack"
+    },
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex@morganadvisory.co"
+      },
+      "to": [
+        {
+          "name": "Imogen Clarke",
+          "email": "imogen@tidewellstrategy.co"
+        },
+        {
+          "name": "Jack Whitlow",
+          "email": "jack.whitlow@coralwyncapital.com"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-07T13:00:00.000Z",
+      "fromMe": true,
+      "text": "Tuesday the 19th at 4pm New York works for me. I'll prepare a short scoping deck so we can spend most of the hour on priorities rather than background. Jack, just let us know once your board calendar is out.\n\nAlex"
+    },
+    {
+      "from": {
+        "name": "Jack Whitlow",
+        "email": "jack.whitlow@coralwyncapital.com"
+      },
+      "to": [
+        {
+          "name": "Imogen Clarke",
+          "email": "imogen@tidewellstrategy.co"
+        },
+        {
+          "name": "Alex Morgan",
+          "email": "alex@morganadvisory.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-11T22:15:00.000Z",
+      "fromMe": false,
+      "text": "Apologies both: our board meeting has landed on Wednesday morning the 20th, Sydney time, so I can't do the Tuesday slot. Could we do the same time one day later, Wednesday the 20th at 9pm London and 4pm New York, which is 8am Thursday the 21st for me?\n\nJack"
+    },
+    {
+      "from": {
+        "name": "Imogen Clarke",
+        "email": "imogen@tidewellstrategy.co"
+      },
+      "to": [
+        {
+          "name": "Jack Whitlow",
+          "email": "jack.whitlow@coralwyncapital.com"
+        },
+        {
+          "name": "Alex Morgan",
+          "email": "alex@morganadvisory.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-12T08:30:00.000Z",
+      "fromMe": false,
+      "text": "That works for me, Jack. Same time, one day later is the simplest fix, and I have nothing else on that evening. Alex, can you make Wednesday at 4pm your time? If so, could you send the updated invite?\n\nImogen\n\nOn Mon, Jan 11, 2027 at 10:15 PM Jack Whitlow <jack.whitlow@coralwyncapital.com> wrote:\n> Apologies both: our board meeting has landed on Wednesday morning the 20th, Sydney time, so I can't do the Tuesday slot. Could we do the same time one day later, Wednesday the 20th at 9pm London and 4pm New York, which is 8am Thursday the 21st for me?\n>\n> Jack"
+    },
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex@morganadvisory.co"
+      },
+      "to": [
+        {
+          "name": "Imogen Clarke",
+          "email": "imogen@tidewellstrategy.co"
+        },
+        {
+          "name": "Jack Whitlow",
+          "email": "jack.whitlow@coralwyncapital.com"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-12T13:45:00.000Z",
+      "fromMe": true,
+      "text": "Works for me too. Confirmed: Wednesday, January 20 at 4pm New York, 9pm London, 8am Thursday in Sydney. I'll send the calendar invite with a video link today, and the scoping deck by Monday the 18th so you both have time to read it.\n\nAlex"
+    }
+  ],
+  "key_facts": [
+    {
+      "fact": "Kickoff call is confirmed for Wednesday, January 20",
+      "any_of": [
+        "January 20",
+        "Jan 20",
+        "20 January",
+        "20 Jan"
+      ]
+    },
+    {
+      "fact": "Time is 4pm New York / 9pm London / 8am Thursday Sydney",
+      "any_of": [
+        "4pm",
+        "4 pm",
+        "9pm",
+        "8am"
+      ]
+    },
+    {
+      "fact": "It moved from Tuesday because of Jack's board meeting",
+      "any_of": [
+        "board meeting",
+        "board"
+      ]
+    },
+    {
+      "fact": "Alex sends the invite today and the scoping deck by Monday the 18th",
+      "any_of": [
+        "the 18th",
+        "January 18",
+        "Jan 18",
+        "18 January"
+      ]
+    }
+  ]
+}

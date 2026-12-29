@@ -1,0 +1,122 @@
+{
+  "id": "s-equipment-order",
+  "account": "work",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Re: Laptops for February new hires",
+  "messages": [
+    {
+      "from": {
+        "name": "Ben Adeyemi",
+        "email": "ben.adeyemi@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-06T10:00:00.000Z",
+      "fromMe": false,
+      "text": "Hi Alex,\n\nI'm ordering six laptops for your February starters: Corvex Pro 14 with 32GB, at $1,780 each, so $10,680 total. Our supplier, Bramblegate IT, has quoted delivery on January 20. Can you approve so I can place the order today? Imaging takes about a week once they arrive.\n\nBen"
+    },
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex.morgan@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Ben Adeyemi",
+          "email": "ben.adeyemi@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-06T11:00:00.000Z",
+      "fromMe": true,
+      "text": "Approved, thanks Ben. The first two starters begin on February 1, so they'll need fully set-up machines before then. The other four start mid-February, so there's a bit more slack for them. Let me know if the supplier's date slips.\n\nAlex"
+    },
+    {
+      "from": {
+        "name": "Ben Adeyemi",
+        "email": "ben.adeyemi@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-11T09:30:00.000Z",
+      "fromMe": false,
+      "text": "Update: Bramblegate says the Corvex Pro 14 is backordered until late February. The alternative is the Corvex Pro 14 G2, same spec with a better battery, at $1,890 each, so $11,340 total, with delivery on January 22. I need your approval for the extra $660.\n\nBen\n\nOn Wed, Jan 6, 2027 at 11:00 AM Alex Morgan <alex.morgan@northwindlabs.co> wrote:\n> Approved, thanks Ben. The first two starters begin on February 1, so they'll need fully set-up machines before then. The other four start mid-February, so there's a bit more slack for them. Let me know if the supplier's date slips.\n>\n> Alex"
+    },
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex.morgan@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Ben Adeyemi",
+          "email": "ben.adeyemi@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-11T10:15:00.000Z",
+      "fromMe": true,
+      "text": "Go with the G2 at $11,340. Delivery on the 22nd still gives you time to image them before February 1, and waiting until late February isn't an option for the first two starters. I'll cover the extra cost from the team budget.\n\nAlex"
+    },
+    {
+      "from": {
+        "name": "Ben Adeyemi",
+        "email": "ben.adeyemi@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-12T15:00:00.000Z",
+      "fromMe": false,
+      "text": "Ordered. Delivery is confirmed for January 22, and I'll have all six imaged and ready by January 28. I'll drop the first two at your team's desks the Friday before they start, with chargers and docks.\n\nBen\n\n--\nBen Adeyemi\nIT Operations"
+    }
+  ],
+  "key_facts": [
+    {
+      "fact": "Switched to the Corvex Pro 14 G2 because the original model is backordered",
+      "any_of": [
+        "G2"
+      ]
+    },
+    {
+      "fact": "New total is $11,340 (extra $660 approved)",
+      "any_of": [
+        "11,340",
+        "11.34k",
+        "11340"
+      ]
+    },
+    {
+      "fact": "Delivery on January 22",
+      "any_of": [
+        "January 22",
+        "Jan 22",
+        "22 January",
+        "22 Jan"
+      ]
+    },
+    {
+      "fact": "All six laptops ready by January 28",
+      "any_of": [
+        "January 28",
+        "Jan 28",
+        "28 January",
+        "28 Jan"
+      ]
+    }
+  ]
+}

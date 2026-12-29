@@ -1,0 +1,140 @@
+{
+  "id": "s-launch-date-moved",
+  "account": "work",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Re: Clearpath beta launch date",
+  "messages": [
+    {
+      "from": {
+        "name": "Hana Sato",
+        "email": "hana.sato@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        }
+      ],
+      "cc": [
+        {
+          "name": "Diego Alvarez",
+          "email": "diego.alvarez@northwindlabs.co"
+        }
+      ],
+      "sentAt": "2027-01-05T14:00:00.000Z",
+      "fromMe": false,
+      "text": "Hi all,\n\nConfirming the plan for the Clearpath beta: we open access to the 40 pilot customers on Tuesday, January 19. Marketing will send the announcement email at 9am Eastern that morning, and support has the help center articles queued. Alex, can you own the note to the pilot customers' admins with login instructions? Diego, please flag anything that could put the date at risk.\n\nHana"
+    },
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex.morgan@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Hana Sato",
+          "email": "hana.sato@northwindlabs.co"
+        }
+      ],
+      "cc": [
+        {
+          "name": "Diego Alvarez",
+          "email": "diego.alvarez@northwindlabs.co"
+        }
+      ],
+      "sentAt": "2027-01-05T15:10:00.000Z",
+      "fromMe": true,
+      "text": "Happy to own the admin note. I'll draft it this week and share it with Hana for review by Friday. Diego, let me know if the SSO setup steps are changing, since that's the part admins always ask about, and I'd rather not send instructions that are out of date on day one.\n\nAlex"
+    },
+    {
+      "from": {
+        "name": "Diego Alvarez",
+        "email": "diego.alvarez@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Hana Sato",
+          "email": "hana.sato@northwindlabs.co"
+        },
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-11T17:25:00.000Z",
+      "fromMe": false,
+      "text": "Hi all,\n\nBad news on the date. Our payment provider, Tollgate Pay, hasn't finished certifying the new billing webhook, and their earliest sign-off is Wednesday the 20th. We can't open the beta without billing working, so I'd propose moving launch to Thursday, January 21. Everything else is on track, and the SSO steps are unchanged.\n\nDiego"
+    },
+    {
+      "from": {
+        "name": "Hana Sato",
+        "email": "hana.sato@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Diego Alvarez",
+          "email": "diego.alvarez@northwindlabs.co"
+        },
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-12T09:05:00.000Z",
+      "fromMe": false,
+      "text": "Thanks Diego. Agreed: the beta launch moves to Thursday, January 21, with the same 9am Eastern announcement time. I've told marketing and support. Alex, please update the date in your admin note before it goes out, and send it on Wednesday, January 20 instead of Monday so it lands the day before launch.\n\nHana\n\nOn Mon, Jan 11, 2027 at 5:25 PM Diego Alvarez <diego.alvarez@northwindlabs.co> wrote:\n> Hi all,\n>\n> Bad news on the date. Our payment provider, Tollgate Pay, hasn't finished certifying the new billing webhook, and their earliest sign-off is Wednesday the 20th. We can't open the beta without billing working, so I'd propose moving launch to Thursday, January 21. Everything else is on track, and the SSO steps are unchanged.\n>\n> Diego"
+    },
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex.morgan@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Hana Sato",
+          "email": "hana.sato@northwindlabs.co"
+        }
+      ],
+      "cc": [
+        {
+          "name": "Diego Alvarez",
+          "email": "diego.alvarez@northwindlabs.co"
+        }
+      ],
+      "sentAt": "2027-01-12T10:20:00.000Z",
+      "fromMe": true,
+      "text": "Got it. I'll change the date in the admin note to January 21 and schedule it to send on Wednesday, January 20 at 2pm Eastern. Hana, the updated draft will be in your inbox by end of day today so you have time to review it before it's scheduled.\n\nAlex"
+    }
+  ],
+  "key_facts": [
+    {
+      "fact": "Beta launch moved to Thursday, January 21",
+      "any_of": [
+        "January 21",
+        "Jan 21",
+        "21 January",
+        "21 Jan"
+      ]
+    },
+    {
+      "fact": "The delay is because the payment provider has not certified the billing webhook",
+      "any_of": [
+        "Tollgate",
+        "payment provider",
+        "webhook",
+        "billing"
+      ]
+    },
+    {
+      "fact": "Alex's admin note now goes out on January 20",
+      "any_of": [
+        "January 20",
+        "Jan 20",
+        "20 January",
+        "20 Jan"
+      ]
+    }
+  ]
+}

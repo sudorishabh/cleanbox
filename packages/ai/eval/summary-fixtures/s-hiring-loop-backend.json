@@ -1,0 +1,144 @@
+{
+  "id": "s-hiring-loop-backend",
+  "account": "work",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Re: Interview loop for Dana Okafor (Senior Backend Engineer)",
+  "messages": [
+    {
+      "from": {
+        "name": "Rachel Kim",
+        "email": "rachel.kim@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        },
+        {
+          "name": "Felix Brandt",
+          "email": "felix.brandt@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-07T13:00:00.000Z",
+      "fromMe": false,
+      "text": "Hi Alex and Felix,\n\nDana Okafor has accepted our invitation to the onsite loop for the Senior Backend Engineer role. Proposed schedule for Friday, January 15: Felix on coding at 10am, Alex on system design at 2pm, and a culture conversation with Ines at 3:30pm. For context, Dana's current base is $152,000 and she's targeting $170,000. Please confirm your slots.\n\nRachel\n\n-- \nRachel Kim\nTalent Partner, Northwind Labs"
+    },
+    {
+      "from": {
+        "name": "Felix Brandt",
+        "email": "felix.brandt@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Rachel Kim",
+          "email": "rachel.kim@northwindlabs.co"
+        },
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-07T14:15:00.000Z",
+      "fromMe": false,
+      "text": "10am works for me. I'll use the rate limiter exercise, which leans heavily on caching and concurrency. Alex, could you steer away from caching in the system design round so we don't overlap and we get a broader read on her?\n\nFelix"
+    },
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex.morgan@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Rachel Kim",
+          "email": "rachel.kim@northwindlabs.co"
+        },
+        {
+          "name": "Felix Brandt",
+          "email": "felix.brandt@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-07T15:00:00.000Z",
+      "fromMe": true,
+      "text": "Confirmed for 2pm on Friday, January 15. I'll do the event ingestion pipeline problem instead, with no caching component. Rachel, please send me her resume and the take-home review notes so I can prepare some follow-up questions tailored to her background.\n\nAlex"
+    },
+    {
+      "from": {
+        "name": "Rachel Kim",
+        "email": "rachel.kim@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        },
+        {
+          "name": "Felix Brandt",
+          "email": "felix.brandt@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-12T11:30:00.000Z",
+      "fromMe": false,
+      "text": "Quick update: the approved band for this role tops out at $165,000 base, so we can't meet Dana's $170,000 target on base alone. Talent has approved a $10,000 signing bonus to bridge the gap if we make an offer. The debrief is set for Monday, January 18 at 11am. Please submit written feedback in the hiring tool by end of day on the 15th.\n\nRachel"
+    },
+    {
+      "from": {
+        "name": "Felix Brandt",
+        "email": "felix.brandt@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Rachel Kim",
+          "email": "rachel.kim@northwindlabs.co"
+        },
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-12T12:05:00.000Z",
+      "fromMe": false,
+      "text": "Thanks Rachel. I'll have my feedback in on the 15th. Alex, given the band, let's decide at the debrief whether she's strong enough to justify the signing bonus rather than debating it over email. If she is, I'd rather move quickly.\n\nFelix\n\nOn Tue, Jan 12, 2027 at 11:30 AM Rachel Kim <rachel.kim@northwindlabs.co> wrote:\n> Quick update: the approved band for this role tops out at $165,000 base, so we can't meet Dana's $170,000 target on base alone. Talent has approved a $10,000 signing bonus to bridge the gap if we make an offer. The debrief is set for Monday, January 18 at 11am. Please submit written feedback in the hiring tool by end of day on the 15th.\n>\n> Rachel"
+    }
+  ],
+  "key_facts": [
+    {
+      "fact": "Alex runs the system design interview on Friday, January 15 at 2pm",
+      "any_of": [
+        "January 15",
+        "Jan 15",
+        "15 January",
+        "15 Jan"
+      ]
+    },
+    {
+      "fact": "Base salary is capped at $165,000",
+      "any_of": [
+        "165,000",
+        "165k",
+        "$165"
+      ]
+    },
+    {
+      "fact": "A $10,000 signing bonus is approved to bridge the gap",
+      "any_of": [
+        "10,000",
+        "10k",
+        "signing bonus"
+      ]
+    },
+    {
+      "fact": "Debrief is Monday, January 18 at 11am",
+      "any_of": [
+        "January 18",
+        "Jan 18",
+        "18 January",
+        "18 Jan"
+      ]
+    }
+  ]
+}

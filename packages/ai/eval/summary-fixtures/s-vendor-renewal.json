@@ -1,0 +1,106 @@
+{
+  "id": "s-vendor-renewal",
+  "account": "work",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Re: Renewal terms for 2027",
+  "messages": [
+    {
+      "from": {
+        "name": "Priya Raman",
+        "email": "priya@ledgerline.io"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-06T09:14:00.000Z",
+      "fromMe": false,
+      "text": "Hi Alex,\n\nYour Ledgerline subscription for the finance team comes up for renewal on February 1. For 2027 the list price for your tier moves to $19,200 a year, up from $16,800, mainly because the new audit trail module is now bundled in. I've attached the renewal order form for your 15 seats. If you'd like to talk through options before signing, I'm happy to set up a call this week.\n\nBest,\nPriya\n\n-- \nPriya Raman\nAccount Manager, Ledgerline"
+    },
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex.morgan@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Priya Raman",
+          "email": "priya@ledgerline.io"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-07T16:40:00.000Z",
+      "fromMe": true,
+      "text": "Hi Priya,\n\nThanks for the heads-up. A 14% jump is hard to justify internally, especially since we don't plan to use the audit trail module this year. We've been a customer for four years and have never missed a payment. Is there room to move on the price if we commit to a two-year term, or if we drop from 15 seats to 12?\n\nAlex"
+    },
+    {
+      "from": {
+        "name": "Priya Raman",
+        "email": "priya@ledgerline.io"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-11T10:05:00.000Z",
+      "fromMe": false,
+      "text": "Hi Alex,\n\nI spoke with our renewals lead. We can't remove the module, but with a two-year commitment and 12 seats we can offer $18,400 a year, locked for both years. The seat change would take effect at renewal on February 1. To hold this price I need your signed order form by January 20; after that it reverts to list.\n\nPriya\n\nOn Thu, Jan 7, 2027 at 4:40 PM Alex Morgan <alex.morgan@northwindlabs.co> wrote:\n> Hi Priya,\n>\n> Thanks for the heads-up. A 14% jump is hard to justify internally, especially since we don't plan to use the audit trail module this year. We've been a customer for four years and have never missed a payment. Is there room to move on the price if we commit to a two-year term, or if we drop from 15 seats to 12?\n>\n> Alex"
+    },
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex.morgan@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Priya Raman",
+          "email": "priya@ledgerline.io"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-12T09:30:00.000Z",
+      "fromMe": true,
+      "text": "Priya, that works for us in principle. I'm running it past our controller, Marcus, today and expect to send the signed form back well before January 20. Could you send an updated order form showing 12 seats, the two-year term and $18,400 a year so he can review the exact document?\n\nThanks,\nAlex"
+    }
+  ],
+  "key_facts": [
+    {
+      "fact": "Renewal price negotiated down to $18,400 a year, locked for a two-year term",
+      "any_of": [
+        "18,400",
+        "18.4k",
+        "18400",
+        "$18.4"
+      ]
+    },
+    {
+      "fact": "Seats reduced to 12",
+      "any_of": [
+        "12 seats",
+        "twelve seats"
+      ]
+    },
+    {
+      "fact": "Signed order form is due by January 20 or the price reverts to list",
+      "any_of": [
+        "January 20",
+        "Jan 20",
+        "20 January",
+        "20 Jan"
+      ]
+    },
+    {
+      "fact": "Alex is checking the deal with the controller, Marcus",
+      "any_of": [
+        "Marcus",
+        "controller"
+      ]
+    }
+  ]
+}

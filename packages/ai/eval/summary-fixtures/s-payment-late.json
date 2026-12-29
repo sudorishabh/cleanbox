@@ -1,0 +1,103 @@
+{
+  "id": "s-payment-late",
+  "account": "consulting",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Re: Overdue: invoice MA-118",
+  "messages": [
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex@morganadvisory.co"
+      },
+      "to": [
+        {
+          "name": "Owen Gallagher",
+          "email": "owen.gallagher@larkhollowmedia.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-05T09:30:00.000Z",
+      "fromMe": true,
+      "text": "Hi Owen,\n\nInvoice MA-118 for $8,750, for the November strategy sprint, was due on December 6 and is now 30 days overdue. Could you check where it stands? Our agreement has a 1.5% late fee after 45 days, which I'd much rather not apply.\n\nThanks,\nAlex"
+    },
+    {
+      "from": {
+        "name": "Owen Gallagher",
+        "email": "owen.gallagher@larkhollowmedia.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex@morganadvisory.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-07T14:00:00.000Z",
+      "fromMe": false,
+      "text": "Hi Alex,\n\nApologies for this. It got stuck because the PO number on the invoice, PO-5521, didn't match the one in our system, PO-5512, so it bounced out of the approval queue. I've corrected it manually and it's approved for our next payment run.\n\nOwen\n\n-- \nOwen Gallagher\nAccounts Payable, Larkhollow Media"
+    },
+    {
+      "from": {
+        "name": "Owen Gallagher",
+        "email": "owen.gallagher@larkhollowmedia.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex@morganadvisory.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-12T10:00:00.000Z",
+      "fromMe": false,
+      "text": "Alex, the payment went out by wire this morning, January 12, for the full $8,750. The wire reference is LRK-WIRE-77301. Please use PO-5512 on future invoices so this doesn't happen again.\n\nOwen\n\nOn Thu, Jan 7, 2027 at 2:00 PM Owen Gallagher <owen.gallagher@larkhollowmedia.co> wrote:\n> Hi Alex,\n>\n> Apologies for this. It got stuck because the PO number on the invoice, PO-5521, didn't match the one in our system, PO-5512, so it bounced out of the approval queue. I've corrected it manually and it's approved for our next payment run.\n>\n> Owen\n>\n> -- \n> Owen Gallagher\n> Accounts Payable, Larkhollow Media"
+    },
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex@morganadvisory.co"
+      },
+      "to": [
+        {
+          "name": "Owen Gallagher",
+          "email": "owen.gallagher@larkhollowmedia.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-12T15:00:00.000Z",
+      "fromMe": true,
+      "text": "Thanks Owen, much appreciated. I'll confirm receipt once it lands, probably tomorrow. I've updated the PO number in my billing template to PO-5512, and no late fee will apply. Thanks for chasing it down on your side so quickly.\n\nBest,\nAlex"
+    }
+  ],
+  "key_facts": [
+    {
+      "fact": "The full $8,750 for MA-118 was paid by wire on January 12",
+      "any_of": [
+        "8,750",
+        "8.75k",
+        "8750"
+      ]
+    },
+    {
+      "fact": "The delay was a PO number mismatch; future invoices must use PO-5512",
+      "any_of": [
+        "PO-5512",
+        "5512"
+      ]
+    },
+    {
+      "fact": "Wire reference LRK-WIRE-77301",
+      "any_of": [
+        "LRK-WIRE-77301",
+        "77301"
+      ]
+    },
+    {
+      "fact": "No late fee will be applied; Alex will confirm receipt",
+      "any_of": [
+        "late fee",
+        "confirm receipt"
+      ]
+    }
+  ]
+}

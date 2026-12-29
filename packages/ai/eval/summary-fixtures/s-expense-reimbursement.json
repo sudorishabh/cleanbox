@@ -1,0 +1,102 @@
+{
+  "id": "s-expense-reimbursement",
+  "account": "consulting",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Re: Expense claim: Berlin workshop trip",
+  "messages": [
+    {
+      "from": {
+        "name": "Grace Liu",
+        "email": "grace@morganadvisory.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex@morganadvisory.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-07T18:00:00.000Z",
+      "fromMe": false,
+      "text": "Hi Alex,\n\nSubmitting my expenses for the Berlin workshop trip: flights €420, hotel for three nights €465, the late-night airport taxi €210 and meals €85, for a total of €1,180. Receipts are attached for everything except the taxi, because the driver's card machine couldn't print one.\n\nGrace"
+    },
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex@morganadvisory.co"
+      },
+      "to": [
+        {
+          "name": "Grace Liu",
+          "email": "grace@morganadvisory.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-08T09:30:00.000Z",
+      "fromMe": true,
+      "text": "Thanks Grace. Everything looks fine, but the client rebills travel and their finance team needs a receipt for every item, including the taxi. Can you request one from the taxi company directly? They usually keep records by card number.\n\nAlex"
+    },
+    {
+      "from": {
+        "name": "Grace Liu",
+        "email": "grace@morganadvisory.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex@morganadvisory.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-11T10:00:00.000Z",
+      "fromMe": false,
+      "text": "I've emailed Spreewald Cabs, and they say a receipt can take up to ten days to come through. Would it be OK to get the rest reimbursed now rather than waiting for the whole claim? It's a fairly large amount to carry.\n\nGrace\n\nOn Fri, Jan 8, 2027 at 9:30 AM Alex Morgan <alex@morganadvisory.co> wrote:\n> Thanks Grace. Everything looks fine, but the client rebills travel and their finance team needs a receipt for every item, including the taxi. Can you request one from the taxi company directly? They usually keep records by card number.\n>\n> Alex"
+    },
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex@morganadvisory.co"
+      },
+      "to": [
+        {
+          "name": "Grace Liu",
+          "email": "grace@morganadvisory.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-11T12:00:00.000Z",
+      "fromMe": true,
+      "text": "Yes, of course. I'm approving €970 now, which will reach your account with the January 15 payroll. The €210 taxi will be paid as soon as the receipt arrives, so just forward it to me. I'll rebill the client once everything is in.\n\nAlex"
+    }
+  ],
+  "key_facts": [
+    {
+      "fact": "Alex approved €970 now",
+      "any_of": [
+        "970"
+      ]
+    },
+    {
+      "fact": "Paid with the January 15 payroll",
+      "any_of": [
+        "January 15",
+        "Jan 15",
+        "15 January",
+        "15 Jan"
+      ]
+    },
+    {
+      "fact": "The €210 taxi is paid once the receipt arrives",
+      "any_of": [
+        "210"
+      ]
+    },
+    {
+      "fact": "Total claim was €1,180",
+      "any_of": [
+        "1,180",
+        "1180"
+      ]
+    }
+  ]
+}

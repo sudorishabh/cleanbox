@@ -1,0 +1,139 @@
+{
+  "id": "s-customer-escalation",
+  "account": "work",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Re: Escalation: inventory sync outage (CS-88213)",
+  "messages": [
+    {
+      "from": {
+        "name": "Gareth Lyons",
+        "email": "gareth.lyons@brightmeadowmarkets.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-07T08:30:00.000Z",
+      "fromMe": false,
+      "text": "Alex,\n\nOur store inventory has not synced with your platform since Monday. That's three days of wrong stock levels across 62 stores, and our staff are counting shelves by hand. Ticket CS-88213 has had no meaningful update in 24 hours. I need a call today and a clear explanation of what went wrong. If this isn't resolved by Friday we will be reviewing our contract.\n\nGareth Lyons\nVP Operations, Brightmeadow Markets"
+    },
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex.morgan@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Gareth Lyons",
+          "email": "gareth.lyons@brightmeadowmarkets.co"
+        }
+      ],
+      "cc": [
+        {
+          "name": "Tess Calloway",
+          "email": "tess.calloway@northwindlabs.co"
+        }
+      ],
+      "sentAt": "2027-01-07T09:15:00.000Z",
+      "fromMe": true,
+      "text": "Gareth,\n\nI'm sorry. This is not the level of service you should expect from us. I've made this our top priority and pulled in Tess Calloway, our support lead, who will coordinate the engineers working on it. I've sent an invite for a call at 1pm your time today.\n\nAlex"
+    },
+    {
+      "from": {
+        "name": "Tess Calloway",
+        "email": "tess.calloway@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Gareth Lyons",
+          "email": "gareth.lyons@brightmeadowmarkets.co"
+        }
+      ],
+      "cc": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        }
+      ],
+      "sentAt": "2027-01-08T19:40:00.000Z",
+      "fromMe": false,
+      "text": "Gareth, Alex,\n\nUpdate on CS-88213: the root cause was an expired API certificate on our connector for your point-of-sale system, which made sync jobs fail silently. We renewed it at 4:10pm today, and a full resync of all 62 stores completed at 6:55pm. We've also added alerting so a failed sync pages our on-call engineer within 15 minutes.\n\nTess"
+    },
+    {
+      "from": {
+        "name": "Gareth Lyons",
+        "email": "gareth.lyons@brightmeadowmarkets.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        },
+        {
+          "name": "Tess Calloway",
+          "email": "tess.calloway@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-11T10:00:00.000Z",
+      "fromMe": false,
+      "text": "Thanks, stock levels look correct this morning. I still need a written root cause analysis for our leadership team by Friday, January 15, and I want to understand what you're offering for the disruption, because the manual counts cost us real money.\n\nGareth"
+    },
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex.morgan@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Gareth Lyons",
+          "email": "gareth.lyons@brightmeadowmarkets.co"
+        }
+      ],
+      "cc": [
+        {
+          "name": "Tess Calloway",
+          "email": "tess.calloway@northwindlabs.co"
+        }
+      ],
+      "sentAt": "2027-01-11T15:30:00.000Z",
+      "fromMe": true,
+      "text": "Gareth,\n\nUnderstood. You'll have the written RCA from Tess by January 15. For the disruption, we'll apply a credit of one full month of service, $7,800, to your February invoice. I'm also happy to join your leadership review if that would be useful.\n\nAlex\n\nOn Mon, Jan 11, 2027 at 10:00 AM Gareth Lyons <gareth.lyons@brightmeadowmarkets.co> wrote:\n> Thanks, stock levels look correct this morning. I still need a written root cause analysis for our leadership team by Friday, January 15, and I want to understand what you're offering for the disruption, because the manual counts cost us real money.\n>\n> Gareth"
+    }
+  ],
+  "key_facts": [
+    {
+      "fact": "Root cause was an expired API certificate; sync is fixed and all 62 stores resynced",
+      "any_of": [
+        "certificate"
+      ]
+    },
+    {
+      "fact": "Written RCA is due by January 15",
+      "any_of": [
+        "January 15",
+        "Jan 15",
+        "15 January",
+        "15 Jan"
+      ]
+    },
+    {
+      "fact": "Alex offered a one-month service credit of $7,800 on the February invoice",
+      "any_of": [
+        "7,800",
+        "7.8k",
+        "7800"
+      ]
+    },
+    {
+      "fact": "62 stores were affected",
+      "any_of": [
+        "62 stores",
+        "62 store"
+      ]
+    }
+  ]
+}
