@@ -12,7 +12,7 @@ One inbox for Gmail and Outlook, sorted by what needs you. See
 | `apps/worker` | BullMQ jobs: sync, classification, timers and maintenance. |
 | `packages/db` | Drizzle schema and migrations. |
 | `packages/shared` | Code shared across apps: domain types, status rules and the encryption helpers. |
-| `packages/providers` | Mail provider adapters (Gmail now, Outlook in Milestone 6). Metadata on sync, bodies on demand. |
+| `packages/providers` | Mail provider adapters for Gmail and Outlook, held to one contract test suite. Metadata on sync, bodies on demand. |
 | `packages/mail` | Sync: token refresh, encrypted thread storage, signal-based sorting and the body cache. |
 | `packages/ai` | The only code that talks to OpenAI. For now, the guard that allows only unstored Responses API calls. |
 
@@ -38,7 +38,8 @@ To run only the mock demo, with no Docker or API, use `pnpm dev:web`.
      Its authorized redirect URI is `http://localhost:4000/v1/auth/google/callback`.
    - **Microsoft** (`MS_CLIENT_ID`, `MS_CLIENT_SECRET`): an Entra app registration for "Accounts in any
      organizational directory and personal Microsoft accounts". Its Web redirect URI is
-     `http://localhost:4000/v1/auth/microsoft/callback`.
+     `http://localhost:4000/v1/auth/microsoft/callback`. The same app connects Outlook mailboxes:
+     [docs/setup/microsoft.md](docs/setup/microsoft.md) walks through both.
 3. Restart `pnpm dev` and open http://localhost:3000.
 
 Signing in asks only for `openid email profile`. Mailbox access is a separate consent, below.
@@ -106,9 +107,18 @@ the API and a Pub/Sub topic (Pub/Sub asks for a billing account; its volume here
    URL) and `GOOGLE_PUBSUB_PUSH_SERVICE_ACCOUNT` (its email), then restart. Mailboxes are watched when
    they connect, and the worker renews watches daily. The minute poll keeps running as a safety net.
 
+### Connect your Outlook
+
+Outlook uses the Microsoft app above: add the mailbox redirect URI
+`http://localhost:4000/v1/mailboxes/oauth/microsoft/callback` and the Graph permissions
+`offline_access`, `User.Read`, `Mail.ReadWrite`, `Mail.Send` and `Calendars.ReadWrite`, restart, and
+choose Outlook. [docs/setup/microsoft.md](docs/setup/microsoft.md) has the steps and how each Clearbox
+action maps to Outlook's folders and flags. Sync, edits, Send later and the minute poll work as for
+Gmail above; push is optional and needs `PUBLIC_WEBHOOK_BASE_URL`, a public HTTPS address.
+
 ### Turn on AI sorting and writing
 
-Without an OpenAI key, Clearbox sorts by Gmail's spam and category labels, list headers, invitations
+Without an OpenAI key, Clearbox sorts by Gmail's spam and category labels (Outlook's Junk Email folder), list headers, invitations
 and receipt patterns, and hides every AI feature. With one:
 - the worker classifies the conversations those signals can't sort: the type, who should reply (which
   sets Needs reply, Waiting and FYI), priority, action items and meeting times;
