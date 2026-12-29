@@ -130,7 +130,11 @@ describe("Outlook OAuth", () => {
     const rotated = make(() => json({ access_token: "at2", refresh_token: "rt-new", expires_in: 3600 }));
     expect(await rotated.outlook.refresh("rt-old")).toMatchObject({ accessToken: "at2", refreshToken: "rt-new" });
     const kept = make(() => json({ access_token: "at2", expires_in: 3600 }));
-    expect(await kept.outlook.refresh("rt-old")).toMatchObject({ refreshToken: "rt-old" });
+    // No scope field: Microsoft grants all the scopes asked for or none.
+    expect(await kept.outlook.refresh("rt-old")).toMatchObject({
+      refreshToken: "rt-old",
+      scopes: ["offline_access", "User.Read", "Mail.ReadWrite", "Mail.Send", "Calendars.ReadWrite"],
+    });
     const revoked = make(() => json({ error: "invalid_grant" }, 400));
     await expect(revoked.outlook.refresh("rt")).rejects.toMatchObject({ code: "auth-revoked" });
   });

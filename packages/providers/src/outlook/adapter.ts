@@ -149,7 +149,9 @@ export function createOutlookProvider(options: OutlookProviderOptions): MailProv
       accessToken: t.access_token,
       refreshToken,
       expiresAt: new Date(Date.now() + t.expires_in * 1000),
-      scopes: normalizeScopes(t.scope),
+      // `scope` is optional in Microsoft's token response. Consent there is all or nothing,
+      // so a grant that doesn't list its scopes has the ones that were asked for.
+      scopes: t.scope ? normalizeScopes(t.scope) : [...OUTLOOK_SCOPES],
     };
   };
 
