@@ -299,16 +299,24 @@ export function createGmailProvider(options: GmailProviderOptions): MailProvider
           if (!pageToken) return { kind: "changes", providerThreadIds: [...threads], nextCursor };
         }
       } catch (error) {
-        if (error instanceof ProviderError && error.code === "not-found") return { kind: "resync-required" };
+        if (error instanceof ProviderError && (error.code === "not-found" || error.code === "cursor-expired")) {
+          return { kind: "resync-required" };
+        }
         throw error;
       }
       // Too far behind to catch up change by change.
       return { kind: "resync-required" };
     },
 
-    async watch(ctx, topicName) {
-      const res = await api<{ historyId: string; expiration: string }>(ctx, "watch", "/watch", {}, { topicName, labelFilterBehavior: "INCLUDE", labelIds: ["INBOX", "SPAM", "UNREAD", "STARRED", "SENT"] });
-      return { cursor: res.historyId, expiresAt: new Date(Number(res.expiration)) };
+    async watch(ctx, target) {
+      if (target.kind !== "pubsub") throw new ProviderError("invalid-request", "gmail watch: needs a Pub/Sub topic");
+      // One watch per mailbox: calling again renews it.
+      const res = await api<{ historyId: string; expiration: string }>(ctx, "watch", "/watch", {}, {
+        topicName: target.topicName,
+        labelFilterBehavior: "INCLUDE",
+        labelIds: ["INBOX", "SPAM", "UNREAD", "STARRED", "SENT"],
+      });
+      return { expiresAt: new Date(Number(res.expiration)) };
     },
 
     async stopWatch(ctx) {

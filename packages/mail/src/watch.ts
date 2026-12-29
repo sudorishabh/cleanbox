@@ -28,7 +28,7 @@ export async function startWatch(deps: SyncDeps, mailboxId: string, topicName: s
   const loaded = await loadMailbox(deps, mailboxId);
   if (loaded.stopped || loaded.mailbox.provider !== "gmail") return false;
   try {
-    const watch = await loaded.provider.watch(loaded.ctx, topicName);
+    const watch = await loaded.provider.watch(loaded.ctx, { kind: "pubsub", topicName });
     await deps.db.update(schema.mailboxes).set({ watchExpiresAt: watch.expiresAt }).where(eq(schema.mailboxes.id, mailboxId));
     return true;
   } catch (error) {

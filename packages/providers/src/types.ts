@@ -80,15 +80,37 @@ export interface MessageBody {
 
 /** What changed since a cursor: the threads to re-read, or a cursor too old to use. */
 export type ChangeSet =
-  | { kind: "changes"; providerThreadIds: string[]; nextCursor: string }
-  /** Gmail no longer has the history (404); a resync is needed. */
+  | {
+      kind: "changes";
+      providerThreadIds: string[];
+      /**
+       * Messages deleted for good, when the provider names only the message (Graph delta).
+       * Sync re-reads the threads they belonged to.
+       */
+      removedMessageIds?: string[];
+      nextCursor: string;
+    }
+  /** The provider no longer has the history (Gmail 404, Graph 410); a resync is needed. */
   | { kind: "resync-required" };
 
-/** Push notifications for a mailbox (Gmail users.watch). */
+/** Where push notifications go: a Pub/Sub topic (Gmail) or an HTTPS webhook (Graph). */
+export type WatchTarget =
+  | { kind: "pubsub"; topicName: string }
+  | {
+      kind: "webhook";
+      notificationUrl: string;
+      lifecycleUrl: string;
+      /** Echoed back on every notification, so the webhook can tell real ones apart. */
+      clientState: string;
+    };
+
+/** Push notifications for a mailbox (Gmail users.watch / a Graph subscription). */
 export interface WatchState {
-  /** The history cursor at the time of the watch. */
-  cursor: string;
+  /** The Graph subscription id; Gmail has one watch per mailbox and no id. */
+  watchId?: string;
   expiresAt: Date;
+  /** An existing subscription was extended: it keeps the clientState it was created with. */
+  renewed?: boolean;
 }
 
 /** A change made in Clearbox, mirrored to the provider (design §4, action mapping). */
@@ -136,16 +158,20 @@ export interface MailProvider {
   /** Every message of a thread, oldest first, metadata only. */
   getThread(ctx: ProviderContext, providerThreadId: string): Promise<ProviderMessageMeta[]>;
   getBodies(ctx: ProviderContext, providerMessageIds: string[]): Promise<MessageBody[]>;
-  /** The cursor incremental sync starts from (Gmail historyId). */
-  currentCursor(ctx: ProviderContext): Promise<string>;
+  /**
+   * The cursor incremental sync starts from (Gmail historyId, Graph delta links). `since`
+   * is the start of the sync window: Graph tracks changes to mail received after it.
+   */
+  currentCursor(ctx: ProviderContext, p: { since: Date }): Promise<string>;
   /** Free-text search at the provider; returns provider thread ids. */
   search(ctx: ProviderContext, text: string, limit: number): Promise<string[]>;
   /** The threads changed since `cursor`. */
   getChanges(ctx: ProviderContext, cursor: string): Promise<ChangeSet>;
 
   // Push (switched on by configuration)
-  watch(ctx: ProviderContext, topicName: string): Promise<WatchState>;
-  stopWatch(ctx: ProviderContext): Promise<void>;
+  /** Starts push, or renews the watch named by `current`. */
+  watch(ctx: ProviderContext, target: WatchTarget, current?: { watchId?: string }): Promise<WatchState>;
+  stopWatch(ctx: ProviderContext, watchId?: string): Promise<void>;
 
   // Writing
   /** Applies the actions to a whole thread in one call. Idempotent. */

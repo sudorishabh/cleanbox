@@ -39,9 +39,9 @@ function fakeGmail() {
     async revoke(token: string) {
       state.revoked.push(token);
     },
-    async watch(_ctx: unknown, topicName: string) {
-      state.watches.push(topicName);
-      return { cursor: "history-9", expiresAt: new Date(Date.now() + 7 * 86_400_000) };
+    async watch(_ctx: unknown, target: { topicName: string }) {
+      state.watches.push(target.topicName);
+      return { expiresAt: new Date(Date.now() + 7 * 86_400_000) };
     },
     async stopWatch() {
       state.stopped++;

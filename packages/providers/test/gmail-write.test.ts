@@ -107,7 +107,7 @@ describe("Gmail sending", () => {
 
   it("starts and stops push notifications", async () => {
     const { gmail, calls } = make((url) => (url.pathname.endsWith("/watch") ? json({ historyId: "77", expiration: "1798500000000" }) : json({})));
-    expect(await gmail.watch(ctx, "projects/p/topics/gmail")).toEqual({ cursor: "77", expiresAt: new Date(1798500000000) });
+    expect(await gmail.watch(ctx, { kind: "pubsub", topicName: "projects/p/topics/gmail" })).toEqual({ expiresAt: new Date(1798500000000) });
     expect(calls[0]!.body).toMatchObject({ topicName: "projects/p/topics/gmail" });
     await gmail.stopWatch(ctx);
     expect(calls[1]!.url.pathname).toBe("/gmail/v1/users/me/stop");

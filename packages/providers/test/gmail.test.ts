@@ -118,7 +118,7 @@ describe("Gmail reading", () => {
 
   it("reads the history cursor and searches at Google", async () => {
     const { gmail, calls } = make((url) => (url.pathname.endsWith("/profile") ? json({ historyId: "9912" }) : json({ threads: [{ id: "t7" }] })));
-    expect(await gmail.currentCursor(ctx)).toBe("9912");
+    expect(await gmail.currentCursor(ctx, { since: new Date(0) })).toBe("9912");
     expect(await gmail.search(ctx, "invoice from:acme", 50)).toEqual(["t7"]);
     expect(calls[1]!.url.searchParams.get("q")).toBe("invoice from:acme");
   });
@@ -151,6 +151,6 @@ describe("Gmail errors", () => {
     const { gmail } = make(() => {
       throw new TypeError("fetch failed");
     });
-    await expect(gmail.currentCursor(ctx)).rejects.toMatchObject({ code: "transient" });
+    await expect(gmail.currentCursor(ctx, { since: new Date(0) })).rejects.toMatchObject({ code: "transient" });
   });
 });

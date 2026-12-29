@@ -173,7 +173,7 @@ export async function syncPage(deps: SyncDeps, job: SyncJob): Promise<SyncPageRe
 
   if (!job.pageToken && job.processed === 0) {
     // The starting point for "changes", taken before reading so nothing is missed in between.
-    const cursor = job.kind === "recent" ? mailbox.historyCursor : await provider.currentCursor(ctx);
+    const cursor = job.kind === "recent" ? mailbox.historyCursor : await provider.currentCursor(ctx, { since: new Date(job.since) });
     await setMailbox(deps, mailbox, {
       syncState: "syncing",
       syncError: null,

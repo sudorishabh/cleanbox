@@ -33,6 +33,7 @@ export async function providerFetch(doFetch: typeof fetch, label: string, url: s
     throw new ProviderError("rate-limited", `${label}: ${status}`, wait);
   }
   if (status === 401 || status === 403) throw new ProviderError("auth-revoked", `${label}: ${status}`);
+  if (status === 410 || /syncStateNotFound/i.test(body)) throw new ProviderError("cursor-expired", `${label}: ${status}`);
   if (status === 404) throw new ProviderError("not-found", `${label}: 404`);
   if (status === 400 && /invalid_grant/.test(body)) throw new ProviderError("auth-revoked", `${label}: invalid_grant`);
   if (status >= 500) throw new ProviderError("transient", `${label}: ${status}`, wait);
