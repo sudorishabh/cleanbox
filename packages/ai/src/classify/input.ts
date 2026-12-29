@@ -91,7 +91,8 @@ export function ownText(text: string): string {
     .trim();
 }
 
-function cap(text: string, max: number): string {
+/** Cuts at a word boundary near `max` and marks the cut. */
+export function cap(text: string, max: number): string {
   if (text.length <= max) return text;
   const cut = text.slice(0, max);
   const space = cut.lastIndexOf(" ");
@@ -99,9 +100,11 @@ function cap(text: string, max: number): string {
 }
 
 const domainOf = (email: string) => email.slice(email.lastIndexOf("@") + 1).toLowerCase();
-const fmt = (p: PersonRef) => (p.name && p.name !== p.email ? `${p.name} <${p.email}>` : p.email);
+/** "Name <address>", or the address alone. */
+export const formatPerson = (p: PersonRef) => (p.name && p.name !== p.email ? `${p.name} <${p.email}>` : p.email);
 
-function dateIn(timeZone: string, d: Date): string {
+/** The calendar day in `timeZone`, as YYYY-MM-DD. */
+export function dateIn(timeZone: string, d: Date): string {
   try {
     return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
   } catch {
@@ -151,7 +154,7 @@ export function buildEmailBlock(thread: ClassifyThreadInput, userAddresses: stri
         : "bcc_or_list";
 
   const meta = [
-    `from="${escapeXml(last.fromMe ? `me (${fmt(last.from)})` : fmt(last.from))}"`,
+    `from="${escapeXml(last.fromMe ? `me (${formatPerson(last.from)})` : formatPerson(last.from))}"`,
     `user_is="${userIs}"`,
     `recipients="${last.to.length + last.cc.length}"`,
     `date="${last.sentAt.toISOString()}"`,
@@ -161,7 +164,7 @@ export function buildEmailBlock(thread: ClassifyThreadInput, userAddresses: stri
   const lines = ["<email>", `<meta ${meta.join(" ")} />`, `<subject>${escapeXml(cap(thread.subject, 300))}</subject>`];
   if (previous) {
     const excerpt = cap(ownText(previous.text), PREVIOUS_EXCERPT_CHARS);
-    const from = previous.fromMe ? "me" : escapeXml(fmt(previous.from));
+    const from = previous.fromMe ? "me" : escapeXml(formatPerson(previous.from));
     lines.push(`<previous_message from="${from}" excerpt="${escapeXml(excerpt)}" />`);
   }
   lines.push(`<last_message>${escapeXml(cap(ownText(last.text), LAST_MESSAGE_MAX_CHARS))}</last_message>`);
