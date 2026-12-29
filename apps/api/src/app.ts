@@ -9,6 +9,7 @@ import { randomUUID } from "node:crypto";
 import type { Config } from "./config";
 import { loggerOptions } from "./logger";
 import { errorHandler } from "./plugins/errors";
+import { metrics } from "./plugins/metrics";
 import { session } from "./plugins/session";
 import { healthRoutes } from "./routes/health";
 import { meRoutes } from "./routes/me";
@@ -98,6 +99,7 @@ export async function buildApp(deps: AppDeps, options: { logger?: boolean } = {}
     nameSpace: "rl:",
   });
   await app.register(cookie);
+  await app.register(metrics);
 
   app.addHook("onSend", async (request, reply) => {
     reply.header("x-request-id", request.id);

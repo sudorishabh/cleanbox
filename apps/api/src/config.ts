@@ -39,6 +39,12 @@ const EnvSchema = z.object({
   CONTENT_ENCRYPTION_KEYS: z.string().min(1),
   CONTENT_ENCRYPTION_ACTIVE_VERSION: z.coerce.number().int().positive(),
   AUDIT_HMAC_KEY: z.string().min(32, "AUDIT_HMAC_KEY must be at least 32 characters"),
+  /** Bearer token for GET /metrics. Without it the page isn't served. */
+  METRICS_TOKEN: z
+    .string()
+    .optional()
+    .transform((v) => (v ? v : undefined))
+    .refine((v) => v === undefined || v.length >= 32, "METRICS_TOKEN must be at least 32 characters"),
 
   // Sign-in providers are optional, so local development can run with just one.
   GOOGLE_LOGIN_CLIENT_ID: optional,
@@ -72,6 +78,8 @@ export interface OAuthClient {
 
 export interface Config {
   env: "development" | "test" | "production";
+  /** Bearer token for GET /metrics; unset turns the page off. */
+  metricsToken?: string;
   port: number;
   webOrigin: string;
   apiOrigin: string;
@@ -152,6 +160,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
     logLevel: e.LOG_LEVEL,
     sessionSecrets: { current: e.SESSION_SECRET, previous: e.SESSION_SECRET_PREVIOUS },
     auditHmacKey: e.AUDIT_HMAC_KEY,
+    metricsToken: e.METRICS_TOKEN,
     tokenKeys: parseKeyRing(e.TOKEN_ENCRYPTION_KEYS, e.TOKEN_ENCRYPTION_ACTIVE_VERSION, "TOKEN_ENCRYPTION_KEYS"),
     contentKeys: parseKeyRing(
       e.CONTENT_ENCRYPTION_KEYS,
