@@ -2,6 +2,7 @@ import {
   classifyWithAi,
   type AiClassification,
   type AiConfig,
+  type AiFeature,
   type CallInfo,
   type ClassifyMessage,
   type CorrectionExample,
@@ -90,7 +91,7 @@ export async function tokensUsedToday(db: Database, userId: string, now: Date): 
 }
 
 /** Adds one call to ai_usage (design §5): tokens by kind and latency, per user, day, feature and model. */
-export async function recordUsage(db: Database, userId: string, now: Date, feature: "classify", call: CallInfo) {
+export async function recordUsage(db: Database, userId: string, now: Date, feature: AiFeature, call: CallInfo) {
   const u = schema.aiUsage;
   await db
     .insert(u)
