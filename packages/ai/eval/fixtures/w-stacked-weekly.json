@@ -1,0 +1,35 @@
+{
+  "id": "w-stacked-weekly",
+  "source": "phase1",
+  "account": "work",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Stacked Weekly: Postgres 18, edge caching, and a CSS surprise",
+  "messages": [
+    {
+      "from": {
+        "name": "Stacked Weekly",
+        "email": "editor@stackedweekly.dev"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-11T07:00:00.000Z",
+      "fromMe": false,
+      "text": "The week's best engineering links, hand-picked: what's new in Postgres 18, edge caching patterns, and the CSS feature you missed.",
+      "listUnsubscribe": false,
+      "hasCalendarPart": false
+    }
+  ],
+  "expected": {
+    "type": "newsletter",
+    "response_expectation": "none",
+    "status": "fyi",
+    "priority": null,
+    "action_items": [],
+    "meeting": null
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "id": "w-halcyon-sow",
+  "source": "phase1",
+  "account": "work",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Statement of work: Halcyon analytics add-on",
+  "messages": [
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex.morgan@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Lena Fischer",
+          "email": "lena.fischer@halcyonhealth.com"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-07T09:30:00.000Z",
+      "fromMe": true,
+      "text": "Hi Lena,\n\nAttached is the SOW for the analytics add-on we discussed. Once signed, we can start on the 15th.\n\nBest,\nAlex",
+      "listUnsubscribe": false,
+      "hasCalendarPart": false
+    }
+  ],
+  "followUpDueAt": "2027-01-13T09:00:00.000Z",
+  "expected": {
+    "type": "task",
+    "response_expectation": "from_others",
+    "status": "follow_up_due",
+    "priority": "high",
+    "action_items": [],
+    "meeting": null
+  }
+}

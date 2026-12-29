@@ -1,0 +1,27 @@
+{
+  "name": "reply-to-done-thread",
+  "rule": 1,
+  "description": "A reply arrives after the thread was marked done",
+  "now": "2026-12-28T12:00:00Z",
+  "followUpDays": 3,
+  "responseExpectation": "from_me",
+  "thread": {
+    "inInbox": true,
+    "providerSpam": false,
+    "doneAt": "2026-12-27T16:00:00.000Z",
+    "snoozedUntil": null,
+    "statusOverride": null,
+    "followUpDueAt": null,
+    "messages": [
+      {
+        "fromMe": true,
+        "at": "2026-12-26T10:00:00.000Z"
+      },
+      {
+        "fromMe": false,
+        "at": "2026-12-28T10:00:00.000Z"
+      }
+    ]
+  },
+  "expected": "needs_reply"
+}

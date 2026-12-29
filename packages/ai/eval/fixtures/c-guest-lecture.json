@@ -1,0 +1,61 @@
+{
+  "id": "c-guest-lecture",
+  "source": "phase1",
+  "account": "consulting",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Guest lecture topic for next month",
+  "messages": [
+    {
+      "from": {
+        "name": "Helen Ortiz",
+        "email": "h.ortiz@lakeshore.edu"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex@morganadvisory.co"
+        },
+        {
+          "name": "Grace Liu",
+          "email": "grace@morganadvisory.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-12T21:00:00.000Z",
+      "fromMe": false,
+      "text": "Your turn to pick the topic for the operations strategy class. Something practical please, 50 minutes plus questions.",
+      "listUnsubscribe": false,
+      "hasCalendarPart": false
+    },
+    {
+      "from": {
+        "name": "Grace Liu",
+        "email": "grace@morganadvisory.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex@morganadvisory.co"
+        },
+        {
+          "name": "Helen Ortiz",
+          "email": "h.ortiz@lakeshore.edu"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-12T21:30:00.000Z",
+      "fromMe": false,
+      "text": "Seconding practical. The students loved the case-study format last time.",
+      "listUnsubscribe": false,
+      "hasCalendarPart": false
+    }
+  ],
+  "expected": {
+    "type": "none",
+    "response_expectation": "from_me",
+    "status": "needs_reply",
+    "priority": "low",
+    "action_items": [],
+    "meeting": null
+  }
+}

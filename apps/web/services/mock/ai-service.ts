@@ -130,7 +130,7 @@ export const mockAiService: AiService = {
       () => {
         const thread = findThread(threadId);
         const last = [...thread.messages].reverse().find((m) => !m.isFromMe) ?? thread.messages[0];
-        const reply = thread.insights?.smartReplies[0] ?? "Thanks for the note.";
+        const reply = thread.insights?.smartReplies?.[0] ?? "Thanks for the note.";
         const items = thread.insights?.actionItems ?? [];
         const plan = items.length
           ? `\n\nHere's where things stand:\n${items.map((i) => `- ${i.text}`).join("\n")}`

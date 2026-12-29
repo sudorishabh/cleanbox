@@ -16,6 +16,20 @@ export interface UserState {
   lockedPriority: { level: PriorityLevel } | null;
 }
 
+/**
+ * What an AI pass decided for the thread's current last message (design §5 step 3), kept
+ * on later syncs until a new message arrives. A failed or capped pass keeps the signal
+ * values with `unsure` set.
+ */
+export interface AiVerdict {
+  type: EmailType | null;
+  responseExpectation: ResponseExpectation;
+  priority: { level: PriorityLevel; score: number; reasons: string[] };
+  confidence: number;
+  reason: string;
+  unsure: boolean;
+}
+
 export interface Classification {
   status: ActionStatus;
   type: EmailType | null;
@@ -26,7 +40,10 @@ export interface Classification {
   confidence: number;
   /** One sentence for "Why this category?". */
   reason: string;
-  source: "signal" | "user";
+  source: "signal" | "user" | "ai";
+  unsure: boolean;
+  /** Signals proved the type (spam, a list, an invitation, a receipt), so no AI call is needed. */
+  signalDecided: boolean;
 }
 
 const RECEIPT_SUBJECT =
@@ -104,21 +121,26 @@ function priority(status: ActionStatus, type: EmailType | null, last: ProviderMe
   return { score: Math.min(100, score), level, reasons };
 }
 
-/** Sorts a thread by rules of thumb only. Messages are oldest first. */
+/**
+ * Sorts a thread. Messages are oldest first. Without `ai` it uses rules of thumb only;
+ * with it, the AI's type, expectation and priority stand in for them. Either way the
+ * status comes from detectStatus, and what the user set wins.
+ */
 export function classifyThread(input: {
   messages: ProviderMessageMeta[];
   mailboxEmail: string;
   followUpDays: number;
   now: Date;
   user: UserState;
+  ai?: AiVerdict;
 }): Classification {
-  const { messages, mailboxEmail, user } = input;
+  const { messages, mailboxEmail, user, ai } = input;
   const last = messages[messages.length - 1]!;
   const lastFromOthers = [...messages].reverse().find((m) => !isFromMe(m, mailboxEmail));
 
   const signal = typeFromSignals(lastFromOthers ?? last);
-  const type = user.lockedType ? user.lockedType.type : (signal?.type ?? null);
-  const expect = expectation(last, type, mailboxEmail);
+  const type = user.lockedType ? user.lockedType.type : ai ? ai.type : (signal?.type ?? null);
+  const expect = ai ? { value: ai.responseExpectation, reason: "" } : expectation(last, type, mailboxEmail);
 
   const status = detectStatus({
     inInbox: messages.some((m) => m.inInbox),
@@ -134,7 +156,7 @@ export function classifyThread(input: {
   });
 
   const unread = messages.some((m) => !m.isRead);
-  const p = priority(status, type, last, unread);
+  const p = ai?.priority ?? priority(status, type, last, unread);
   const level = user.lockedPriority?.level ?? p.level;
 
   return {
@@ -142,12 +164,43 @@ export function classifyThread(input: {
     type,
     responseExpectation: expect.value,
     priorityLevel: level,
-    priorityScore: user.lockedPriority ? { high: 80, medium: 50, low: 20 }[level] : p.score,
+    priorityScore: user.lockedPriority ? LEVEL_SCORE[level] : p.score,
     priorityReasons: user.lockedPriority ? ["You set this priority"] : p.reasons,
-    confidence: user.lockedType ? 1 : (signal?.confidence ?? 0.7),
+    confidence: user.lockedType ? 1 : ai ? ai.confidence : (signal?.confidence ?? 0.7),
     reason: user.lockedType
       ? "You chose this category."
-      : (signal?.reason ?? (expect.reason || "Nothing in it asks for action.")),
-    source: user.lockedType ? "user" : "signal",
+      : ai
+        ? ai.reason
+        : (signal?.reason ?? (expect.reason || "Nothing in it asks for action.")),
+    source: user.lockedType ? "user" : ai ? "ai" : "signal",
+    unsure: !user.lockedType && (ai?.unsure ?? false),
+    signalDecided: signal !== null,
   };
+}
+
+/** The score a priority level stands for, before adjustments. */
+export const LEVEL_SCORE: Record<PriorityLevel, number> = { high: 80, medium: 50, low: 20 };
+
+export const levelOf = (score: number): PriorityLevel => (score >= 75 ? "high" : score >= 40 ? "medium" : "low");
+
+/**
+ * The AI's priority, adjusted by what Clearbox knows (design §5 step 5): a VIP sender, a
+ * deadline within two days, and how often the user writes to this sender.
+ */
+export function adjustPriority(
+  ai: { level: PriorityLevel; reasons: string[] },
+  facts: { vipSender: boolean; dueWithin48h: boolean; repliesToSender: number },
+): { level: PriorityLevel; score: number; reasons: string[] } {
+  let score = LEVEL_SCORE[ai.level];
+  // Clearbox's own facts lead: they're certain, and the list keeps only three.
+  const ours: string[] = [];
+  const add = (points: number, reason: string) => {
+    score += points;
+    ours.push(reason);
+  };
+  if (facts.vipSender) add(15, "From a VIP");
+  if (facts.dueWithin48h) add(15, "Due within 2 days");
+  if (facts.repliesToSender >= 3) add(10, "You often write to this sender");
+  score = Math.max(0, Math.min(100, score));
+  return { level: levelOf(score), score, reasons: [...ours, ...ai.reasons].slice(0, 3) };
 }

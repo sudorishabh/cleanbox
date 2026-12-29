@@ -1,0 +1,35 @@
+{
+  "id": "w-productcon-earlybird",
+  "source": "phase1",
+  "account": "work",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Early-bird pricing ends Sunday: ProductCon 2027",
+  "messages": [
+    {
+      "from": {
+        "name": "ProductCon",
+        "email": "hello@productcon.io"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-11T11:00:00.000Z",
+      "fromMe": false,
+      "text": "Save 30% on ProductCon passes until Sunday. Two days of talks, workshops and the best hallway track in product.",
+      "listUnsubscribe": false,
+      "hasCalendarPart": false
+    }
+  ],
+  "expected": {
+    "type": "event",
+    "response_expectation": "none",
+    "status": "fyi",
+    "priority": "low",
+    "action_items": [],
+    "meeting": null
+  }
+}

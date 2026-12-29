@@ -285,6 +285,12 @@ export function DoneStep({
           )
         }
       />
+      {account.syncState === "synced" && account.syncProgress && (
+        <p className="-mt-3 mb-5 flex items-center gap-2 text-sm text-muted-foreground">
+          <AiBadge label={account.syncProgress.label} />
+          <span>The rest fills in while you work.</span>
+        </p>
+      )}
       {counts && (
         <ul className="mb-6 flex flex-wrap gap-2" aria-label="What we found">
           {(["needs_reply", "follow_up_due", "waiting"] as const).map((s) =>

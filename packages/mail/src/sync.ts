@@ -24,6 +24,11 @@ export interface SyncDeps {
   redis?: Redis;
   /** INITIAL_SYNC_DAYS, for a resync when the user has no setting. */
   defaultSyncDays?: number;
+  /**
+   * Queues AI classification for threads signals couldn't sort. `backfill` marks a first
+   * sync or resync, which waits behind new mail. Absent when AI is off.
+   */
+  classify?: (threadIds: string[], options: { backfill: boolean; mailboxId: string; userId: string }) => Promise<void>;
 }
 
 /**
@@ -95,6 +100,7 @@ async function readThreads(
   ctx: ProviderContext,
   providerThreadIds: string[],
   now: Date,
+  backfill = false,
 ) {
   const pending = deps.redis ? await pendingAmong(deps.redis, mailbox.id, providerThreadIds) : new Set<string>();
   const saveCtx: SaveContext = {
@@ -103,7 +109,9 @@ async function readThreads(
     mailbox: { id: mailbox.id, userId: mailbox.userId, email: mailbox.email },
     followUpDays: await followUpDaysFor(deps.db, mailbox.userId),
     now,
+    needsAi: (id) => toClassify.push(id),
   };
+  const toClassify: string[] = [];
   const threadIds: string[] = [];
   const removedIds: string[] = [];
   const remove = async (providerThreadId: string) => {
@@ -133,6 +141,9 @@ async function readThreads(
   );
   if (deps.redis && threadIds.length + removedIds.length > 0) {
     await publishEvent(deps.redis, mailbox.userId, { type: "threads.changed", threadIds, removedIds });
+  }
+  if (deps.classify && toClassify.length > 0) {
+    await deps.classify(toClassify, { backfill, mailboxId: mailbox.id, userId: mailbox.userId });
   }
   return { threadIds };
 }
@@ -176,7 +187,7 @@ export async function syncPage(deps: SyncDeps, job: SyncJob): Promise<SyncPageRe
     pageToken: job.pageToken,
     pageSize: deps.pageSize ?? 50,
   });
-  await readThreads(deps, mailbox, provider, ctx, page.items, now);
+  await readThreads(deps, mailbox, provider, ctx, page.items, now, job.kind === "initial" || job.kind === "resync");
 
   const processed = job.processed + page.items.length;
   const estimatedTotal = Math.max(job.estimatedTotal ?? page.estimatedTotal ?? processed, processed);

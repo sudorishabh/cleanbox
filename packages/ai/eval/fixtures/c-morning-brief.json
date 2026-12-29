@@ -1,0 +1,35 @@
+{
+  "id": "c-morning-brief",
+  "source": "phase1",
+  "account": "consulting",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Rates, AI agents and the return-to-office stalemate",
+  "messages": [
+    {
+      "from": {
+        "name": "The Morning Brief",
+        "email": "brief@morningbrief.news"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex@morganadvisory.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-13T06:00:00.000Z",
+      "fromMe": false,
+      "text": "Good morning! The Fed holds steady, AI agents move into back-office work, and why return-to-office plans keep stalling.",
+      "listUnsubscribe": false,
+      "hasCalendarPart": false
+    }
+  ],
+  "expected": {
+    "type": "newsletter",
+    "response_expectation": "none",
+    "status": "fyi",
+    "priority": null,
+    "action_items": [],
+    "meeting": null
+  }
+}

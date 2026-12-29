@@ -92,6 +92,10 @@ function SyncStatus({ account, progress }: { account: Account; progress?: string
   if (account.syncState === "disconnected" || account.syncState === "error") {
     return <span className="font-medium text-destructive">Disconnected</span>;
   }
+  // Synced, with the first sync's backlog still being sorted by AI.
+  if (account.syncProgress) {
+    return <span className="text-muted-foreground">{account.syncProgress.label}</span>;
+  }
   return (
     <span className="text-muted-foreground">
       Synced {account.lastSyncedAt ? <RelativeTime iso={account.lastSyncedAt} /> : "just now"}

@@ -16,7 +16,8 @@ export function SmartReplies({ thread }: { thread: Thread }) {
   const enabled = useSettingsStore((s) => s.settings.ai.smartReplies);
   const tone = useSettingsStore((s) => s.settings.ai.replyTone);
   const [drafting, setDrafting] = useState(false);
-  if (!enabled || !thread.insights || thread.type === "spam") return null;
+  const replies = thread.insights?.smartReplies;
+  if (!enabled || !replies || thread.type === "spam") return null;
 
   async function draftFull() {
     setDrafting(true);
@@ -29,7 +30,7 @@ export function SmartReplies({ thread }: { thread: Thread }) {
     <section aria-label="Suggested replies" className="space-y-2">
       <AiBadge label="Suggested replies" />
       <div className="flex flex-wrap gap-2">
-        {thread.insights.smartReplies.map((reply) => (
+        {replies.map((reply) => (
           <button
             key={reply}
             type="button"

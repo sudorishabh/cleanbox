@@ -12,6 +12,7 @@
     "lint": "eslint ."
   },
   "dependencies": {
+    "@clearbox/ai": "workspace:*",
     "@clearbox/db": "workspace:*",
     "@clearbox/providers": "workspace:*",
     "@clearbox/shared": "workspace:*",

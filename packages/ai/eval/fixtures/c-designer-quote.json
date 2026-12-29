@@ -1,0 +1,54 @@
+{
+  "id": "c-designer-quote",
+  "source": "phase1",
+  "account": "consulting",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Slide design quote for the Summit keynote",
+  "messages": [
+    {
+      "from": {
+        "name": "Diego Santos",
+        "email": "diego@santosstudio.design"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex@morganadvisory.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-04T14:00:00.000Z",
+      "fromMe": false,
+      "text": "Thanks for the brief. I'll send a quote for the keynote deck redesign by Monday.",
+      "listUnsubscribe": false,
+      "hasCalendarPart": false
+    },
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex@morganadvisory.co"
+      },
+      "to": [
+        {
+          "name": "Diego Santos",
+          "email": "diego@santosstudio.design"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-08T09:30:00.000Z",
+      "fromMe": true,
+      "text": "Hi Diego, just checking on the quote. Thanks!",
+      "listUnsubscribe": false,
+      "hasCalendarPart": false
+    }
+  ],
+  "followUpDueAt": "2027-01-13T09:00:00.000Z",
+  "expected": {
+    "type": "task",
+    "response_expectation": "from_others",
+    "status": "follow_up_due",
+    "priority": "low",
+    "action_items": [],
+    "meeting": null
+  }
+}

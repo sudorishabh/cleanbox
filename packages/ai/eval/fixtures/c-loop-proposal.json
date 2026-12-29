@@ -1,0 +1,36 @@
+{
+  "id": "c-loop-proposal",
+  "source": "phase1",
+  "account": "consulting",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Proposal: Q1 operations review",
+  "messages": [
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex@morganadvisory.co"
+      },
+      "to": [
+        {
+          "name": "Ben Adeyemi",
+          "email": "ben@looplogistics.io"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-11T08:30:00.000Z",
+      "fromMe": true,
+      "text": "Hi Ben,\n\nAttached is the proposal for the Q1 operations review: six weeks, three workstreams, fixed fee. Happy to walk through it this week.\n\nAlex",
+      "listUnsubscribe": false,
+      "hasCalendarPart": false
+    }
+  ],
+  "followUpDueAt": "2027-01-14T09:00:00.000Z",
+  "expected": {
+    "type": "task",
+    "response_expectation": "from_others",
+    "status": "waiting",
+    "priority": "medium",
+    "action_items": [],
+    "meeting": null
+  }
+}

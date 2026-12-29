@@ -1,0 +1,61 @@
+{
+  "id": "w-halcyon-contract",
+  "source": "phase1",
+  "account": "work",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Re: Halcyon renewal: question on data retention clause",
+  "messages": [
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex.morgan@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Lena Fischer",
+          "email": "lena.fischer@halcyonhealth.com"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-09T10:05:00.000Z",
+      "fromMe": true,
+      "text": "Hi Lena,\n\nAttached is the renewal draft for next year. Let me know if your team has any questions.\n\nBest,\nAlex",
+      "listUnsubscribe": false,
+      "hasCalendarPart": false
+    },
+    {
+      "from": {
+        "name": "Lena Fischer",
+        "email": "lena.fischer@halcyonhealth.com"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        }
+      ],
+      "cc": [
+        {
+          "name": "Jordan Blake",
+          "email": "jordan.blake@northwindlabs.co"
+        }
+      ],
+      "sentAt": "2027-01-11T14:20:00.000Z",
+      "fromMe": false,
+      "text": "Hi Alex,\n\nThanks for sending this over. Our compliance team flagged section 7.2: they need patient data deleted within 30 days of contract end, not 90. Is that something you can accommodate?\n\nWe'd like to sign before the end of the month.\n\nLena",
+      "listUnsubscribe": false,
+      "hasCalendarPart": false
+    }
+  ],
+  "expected": {
+    "type": "task",
+    "response_expectation": "from_me",
+    "status": "needs_reply",
+    "priority": "high",
+    "action_items": [
+      "Check 30-day deletion with Legal (Omar)",
+      "Reply to Lena with a revised clause"
+    ],
+    "meeting": null
+  }
+}

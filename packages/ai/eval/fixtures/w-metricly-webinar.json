@@ -1,0 +1,39 @@
+{
+  "id": "w-metricly-webinar",
+  "source": "phase1",
+  "account": "work",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Live webinar: Measuring activation that actually predicts retention",
+  "messages": [
+    {
+      "from": {
+        "name": "Metricly Webinars",
+        "email": "events@metricly.com"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-10T14:00:00.000Z",
+      "fromMe": false,
+      "text": "Join product analytics leads from three SaaS companies for a 45-minute session on activation metrics. Thursday at 1:00 PM ET.",
+      "listUnsubscribe": false,
+      "hasCalendarPart": false
+    }
+  ],
+  "expected": {
+    "type": "event",
+    "response_expectation": "none",
+    "status": "fyi",
+    "priority": "low",
+    "action_items": [],
+    "meeting": {
+      "start": "2027-01-14T18:00:00Z",
+      "end": "2027-01-14T18:45:00Z",
+      "change": "invite"
+    }
+  }
+}

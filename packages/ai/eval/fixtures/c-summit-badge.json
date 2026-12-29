@@ -1,0 +1,35 @@
+{
+  "id": "c-summit-badge",
+  "source": "phase1",
+  "account": "consulting",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Your speaker badge: SaaS Leaders Summit",
+  "messages": [
+    {
+      "from": {
+        "name": "SaaS Leaders Summit",
+        "email": "speakers@saasleaders.org"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex@morganadvisory.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-08T16:00:00.000Z",
+      "fromMe": false,
+      "text": "Your speaker badge and a guest pass are attached. The opening reception starts at 6:00 PM in Hall B.",
+      "listUnsubscribe": false,
+      "hasCalendarPart": false
+    }
+  ],
+  "expected": {
+    "type": "event",
+    "response_expectation": "none",
+    "status": "fyi",
+    "priority": "low",
+    "action_items": [],
+    "meeting": null
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "id": "c-guild-panel",
+  "source": "phase1",
+  "account": "consulting",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Panel week: speaker check-in and run of show",
+  "messages": [
+    {
+      "from": {
+        "name": "Product Guild",
+        "email": "events@productguild.org"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex@morganadvisory.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-12T08:00:00.000Z",
+      "fromMe": false,
+      "text": "Speaker check-in is Friday 10 AM–7 PM online. The breakfast panel starts Saturday at 7:00 AM sharp. Run of show attached.",
+      "listUnsubscribe": false,
+      "hasCalendarPart": false
+    }
+  ],
+  "expected": {
+    "type": "event",
+    "response_expectation": "none",
+    "status": "fyi",
+    "priority": "medium",
+    "action_items": [
+      "Complete speaker check-in on Friday"
+    ],
+    "meeting": {
+      "start": "2027-01-16T07:00:00Z",
+      "end": null,
+      "change": "invite"
+    }
+  }
+}

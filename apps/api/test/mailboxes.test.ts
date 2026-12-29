@@ -1,10 +1,10 @@
 import { schema } from "@clearbox/db";
-import { decryptMailboxTokens, type SyncJob, type SyncQueue } from "@clearbox/mail";
+import { countBackfill, countBackfillDone, decryptMailboxTokens, type SyncJob, type SyncQueue } from "@clearbox/mail";
 import { ProviderError, type MailProvider, type TokenSet } from "@clearbox/providers";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createSession } from "../src/auth/sessions";
-import { defaultDisplayName } from "../src/routes/mailboxes";
+import { defaultDisplayName, sortingProgress } from "../src/routes/mailboxes";
 import { createTestApp, hasServices } from "./helpers";
 
 const ORIGIN = "http://localhost:3000";
@@ -135,6 +135,22 @@ describe.skipIf(!hasServices)("mailboxes (integration)", () => {
       expect.objectContaining({ id: mailbox!.id, syncState: "syncing", syncProgress: { percent: 0, label: "Starting" } }),
     ]);
     expect(JSON.stringify(list.json())).not.toMatch(/token|refresh|access-1/i);
+  });
+
+  it("shows how far AI sorting of a synced mailbox's backlog has got", async () => {
+    const { state } = await startConnect();
+    await callback(state);
+    const [mailbox] = await t.db.select().from(schema.mailboxes);
+    await t.db.update(schema.mailboxes).set({ syncState: "synced", syncProgress: null }).where(eq(schema.mailboxes.id, mailbox!.id));
+    await countBackfill(t.redis, mailbox!.id, 1840);
+    for (let i = 0; i < 120; i++) await countBackfillDone(t.redis, mailbox!.id);
+
+    const list = (await t.app.inject({ method: "GET", url: "/v1/mailboxes", headers: { cookie: session.cookie } })).json();
+    expect(list[0]).toMatchObject({ syncState: "synced", syncProgress: { percent: 6, label: "Sorting with AI: 120 of 1,840" } });
+
+    // Disconnecting forgets it.
+    await t.app.inject({ method: "DELETE", url: `/v1/mailboxes/${mailbox!.id}`, headers: { cookie: session.cookie, origin: ORIGIN, "x-csrf-token": session.csrf } });
+    expect(await t.redis.exists(`cb:ai:progress:${mailbox!.id}`)).toBe(0);
   });
 
   it("refuses a grant without mail access and revokes it", async () => {
@@ -300,5 +316,11 @@ describe.skipIf(!hasServices)("mailboxes (integration)", () => {
       expect(del.statusCode).toBe(204);
       expect(gmail.state.stopped).toBe(1);
     });
+  });
+});
+
+describe("sortingProgress", () => {
+  it("rounds down, so it never shows 100% early", () => {
+    expect(sortingProgress({ done: 1839, total: 1840 })).toEqual({ percent: 99, label: "Sorting with AI: 1,839 of 1,840" });
   });
 });

@@ -1,0 +1,35 @@
+{
+  "id": "w-vendor-cancel",
+  "source": "phase1",
+  "account": "work",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Canceled: Canvasly quarterly business review",
+  "messages": [
+    {
+      "from": {
+        "name": "Hannah Price",
+        "email": "hannah.price@canvasly.app"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-12T15:45:00.000Z",
+      "fromMe": false,
+      "text": "Hi Alex, I need to cancel Thursday's QBR. I'll send new times next week. Apologies!",
+      "listUnsubscribe": false,
+      "hasCalendarPart": false
+    }
+  ],
+  "expected": {
+    "type": "meeting",
+    "response_expectation": "none",
+    "status": "fyi",
+    "priority": "low",
+    "action_items": [],
+    "meeting": null
+  }
+}

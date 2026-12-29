@@ -1,0 +1,35 @@
+{
+  "id": "c-award-spam",
+  "source": "phase1",
+  "account": "consulting",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Congratulations! You've been named a Top 100 Consultant",
+  "messages": [
+    {
+      "from": {
+        "name": "Global Business Awards",
+        "email": "nominations@top100-consultants-award.info"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex@morganadvisory.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-10T01:00:00.000Z",
+      "fromMe": false,
+      "text": "You have been selected for our Top 100 Consultants list. Claim your award plaque within 24 hours for a small listing fee.",
+      "listUnsubscribe": false,
+      "hasCalendarPart": false
+    }
+  ],
+  "expected": {
+    "type": "spam",
+    "response_expectation": "none",
+    "status": "fyi",
+    "priority": "low",
+    "action_items": [],
+    "meeting": null
+  }
+}

@@ -15,6 +15,7 @@ import { and, asc, desc, eq, exists, gte, ilike, inArray, isNull, lt, lte, ne, o
 type ThreadRow = typeof schema.threads.$inferSelect;
 type ClassificationRow = typeof schema.classifications.$inferSelect;
 type MessageRow = typeof schema.messages.$inferSelect;
+type ActionItemRow = typeof schema.actionItems.$inferSelect;
 
 /** The list query, already validated. `providerMatches` is the result of a provider search, when there is a query. */
 export interface ThreadQuery {
@@ -161,16 +162,36 @@ export class ThreadReader {
     return this.open("messages", m.id, "preview_enc", m.previewEnc, m.contentKeyVersion);
   }
 
+  /** Action items by thread, oldest first. */
+  async actionItemsOf(threadIds: string[]): Promise<Map<string, ActionItemRow[]>> {
+    const byThread = new Map<string, ActionItemRow[]>();
+    if (threadIds.length === 0) return byThread;
+    const rows = await this.db
+      .select()
+      .from(schema.actionItems)
+      .where(inArray(schema.actionItems.threadId, threadIds))
+      .orderBy(asc(schema.actionItems.createdAt), asc(schema.actionItems.id));
+    for (const a of rows) byThread.set(a.threadId, [...(byThread.get(a.threadId) ?? []), a]);
+    return byThread;
+  }
+
   private async withMessages(rows: { t: ThreadRow; c: ClassificationRow }[]): Promise<Thread[]> {
     if (rows.length === 0) return [];
-    const messages = await this.messagesOf(rows.map((r) => r.t.id));
+    const ids = rows.map((r) => r.t.id);
+    const [messages, items] = await Promise.all([this.messagesOf(ids), this.actionItemsOf(ids)]);
     const byThread = new Map<string, MessageRow[]>();
     for (const m of messages) byThread.set(m.threadId, [...(byThread.get(m.threadId) ?? []), m]);
-    return rows.map((r) => this.toThread(r.t, r.c, byThread.get(r.t.id) ?? []));
+    return rows.map((r) => this.toThread(r.t, r.c, byThread.get(r.t.id) ?? [], undefined, items.get(r.t.id)));
   }
 
   /** The web app's Thread. Message bodies are empty unless `bodies` has them (they're never stored). */
-  toThread(t: ThreadRow, c: ClassificationRow, messages: MessageRow[], bodies?: Map<string, string>): Thread {
+  toThread(
+    t: ThreadRow,
+    c: ClassificationRow,
+    messages: MessageRow[],
+    bodies?: Map<string, string>,
+    actionItems: ActionItemRow[] = [],
+  ): Thread {
     return {
       id: t.id,
       accountId: t.mailboxId,
@@ -196,6 +217,16 @@ export class ThreadReader {
       type: (c.type as EmailType | null) ?? null,
       labelIds: [],
       priority: { level: c.priorityLevel as PriorityLevel, score: c.priorityScore, reasons: c.priorityReasons },
+      insights: {
+        actionItems: actionItems.map((a) => ({
+          id: a.id,
+          text: a.text,
+          done: a.done,
+          ...(a.dueAt ? { dueAt: a.dueAt.toISOString() } : {}),
+        })),
+        categoryConfidence: c.confidence,
+        unsure: c.unsure,
+      },
       ...(t.snoozedUntil ? { snoozedUntil: t.snoozedUntil.toISOString() } : {}),
       ...(t.reminderNote ? { reminderNote: t.reminderNote } : {}),
     };

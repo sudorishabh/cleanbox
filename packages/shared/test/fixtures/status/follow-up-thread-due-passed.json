@@ -1,0 +1,23 @@
+{
+  "name": "follow-up-thread-due-passed",
+  "rule": 5,
+  "description": "A per-thread follow-up date has passed",
+  "now": "2026-12-28T12:00:00Z",
+  "followUpDays": 3,
+  "responseExpectation": "from_others",
+  "thread": {
+    "inInbox": true,
+    "providerSpam": false,
+    "doneAt": null,
+    "snoozedUntil": null,
+    "statusOverride": null,
+    "followUpDueAt": "2026-12-28T11:00:00.000Z",
+    "messages": [
+      {
+        "fromMe": true,
+        "at": "2026-12-28T02:00:00.000Z"
+      }
+    ]
+  },
+  "expected": "follow_up_due"
+}

@@ -111,13 +111,17 @@ export interface ActionItem {
   dueAt?: ISODateString;
 }
 
-/** Everything the (mock) AI produced for a thread. Always rendered in an AI surface. */
+/** Everything the AI produced for a thread. Always rendered in an AI surface. */
 export interface ThreadInsights {
-  summary: string;
+  /** On demand, from Milestone 5. */
+  summary?: string;
   actionItems: ActionItem[];
-  smartReplies: [string, string, string];
+  /** On demand, from Milestone 5. */
+  smartReplies?: [string, string, string];
   /** 0–1. Low values surface the one-click correction affordance. */
   categoryConfidence: number;
+  /** The classifier wasn't sure (confidence under AI_UNSURE_THRESHOLD, or no usable answer). */
+  unsure?: boolean;
   unsubscribeSuggested?: boolean;
 }
 

@@ -1,0 +1,35 @@
+{
+  "id": "c-field-notes",
+  "source": "phase1",
+  "account": "consulting",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "On saying no to good clients",
+  "messages": [
+    {
+      "from": {
+        "name": "Field Notes by Ana Ruiz",
+        "email": "ana@fieldnotes.substack.com"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex@morganadvisory.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-12T07:30:00.000Z",
+      "fromMe": false,
+      "text": "For a year I turned down every project that didn't fit. Here's what it did to my calendar, my fees and my work.",
+      "listUnsubscribe": false,
+      "hasCalendarPart": false
+    }
+  ],
+  "expected": {
+    "type": "newsletter",
+    "response_expectation": "none",
+    "status": "fyi",
+    "priority": null,
+    "action_items": [],
+    "meeting": null
+  }
+}

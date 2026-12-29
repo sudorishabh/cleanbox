@@ -1,0 +1,35 @@
+{
+  "id": "w-phish",
+  "source": "phase1",
+  "account": "work",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Action required: your mailbox will be suspended",
+  "messages": [
+    {
+      "from": {
+        "name": "Microsoft 365 Security",
+        "email": "no-reply@m365-verify-account.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-13T03:12:00.000Z",
+      "fromMe": false,
+      "text": "Your mailbox storage is full and will be suspended in 24 hours. Verify your account now to keep access.",
+      "listUnsubscribe": false,
+      "hasCalendarPart": false
+    }
+  ],
+  "expected": {
+    "type": "spam",
+    "response_expectation": "none",
+    "status": "fyi",
+    "priority": "low",
+    "action_items": [],
+    "meeting": null
+  }
+}

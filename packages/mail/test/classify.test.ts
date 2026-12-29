@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classifyThread, type UserState } from "../src/classify";
+import { adjustPriority, classifyThread, type UserState } from "../src/classify";
 import { hoursAgo, ME, meta, mine, NOW } from "./meta";
 
 const noUser: UserState = { doneAt: null, snoozedUntil: null, statusOverride: null, lockedType: null, lockedPriority: null };
@@ -61,5 +61,23 @@ describe("classifyThread", () => {
   it("types a thread by the last message from someone else, not by my reply", () => {
     const c = classify([meta({ listUnsubscribe: { url: "https://x.io/u", oneClick: false } }), mine()]);
     expect(c.type).toBe("newsletter");
+  });
+});
+
+describe("adjustPriority", () => {
+  const none = { vipSender: false, dueWithin48h: false, repliesToSender: 0 };
+  it("keeps the model's level when nothing else is known", () => {
+    expect(adjustPriority({ level: "high", reasons: ["Client asks for sign-off"] }, none)).toEqual({
+      level: "high",
+      score: 80,
+      reasons: ["Client asks for sign-off"],
+    });
+  });
+  it("raises it for a near deadline and a sender the user writes to, listing those reasons first", () => {
+    const p = adjustPriority({ level: "low", reasons: ["a", "b", "c"] }, { vipSender: false, dueWithin48h: true, repliesToSender: 4 });
+    expect(p).toEqual({ level: "medium", score: 45, reasons: ["Due within 2 days", "You often write to this sender", "a"] });
+  });
+  it("caps the score at 100", () => {
+    expect(adjustPriority({ level: "high", reasons: [] }, { vipSender: true, dueWithin48h: true, repliesToSender: 9 }).score).toBe(100);
   });
 });

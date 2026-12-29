@@ -1,0 +1,40 @@
+{
+  "id": "w-budget-request",
+  "source": "phase1",
+  "account": "work",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Budget request: user research panel (Q3)",
+  "messages": [
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex.morgan@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Accounts Payable",
+          "email": "ap@northwindlabs.co"
+        },
+        {
+          "name": "Priya Shah",
+          "email": "priya.shah@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-10T11:45:00.000Z",
+      "fromMe": true,
+      "text": "Hi team,\n\nRequesting $6,500 for a 12-person research panel for Atlas Phase 2. Breakdown attached.\n\nThanks,\nAlex",
+      "listUnsubscribe": false,
+      "hasCalendarPart": false
+    }
+  ],
+  "followUpDueAt": "2027-01-14T09:00:00.000Z",
+  "expected": {
+    "type": "task",
+    "response_expectation": "from_others",
+    "status": "waiting",
+    "priority": "medium",
+    "action_items": [],
+    "meeting": null
+  }
+}

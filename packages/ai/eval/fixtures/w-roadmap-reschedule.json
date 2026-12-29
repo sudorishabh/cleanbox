@@ -1,0 +1,43 @@
+{
+  "id": "w-roadmap-reschedule",
+  "source": "phase1",
+  "account": "work",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Updated: Atlas Phase 2 review moved to tomorrow",
+  "messages": [
+    {
+      "from": {
+        "name": "Priya Shah",
+        "email": "priya.shah@northwindlabs.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        },
+        {
+          "name": "Daniel Okafor",
+          "email": "daniel.okafor@northwindlabs.co"
+        },
+        {
+          "name": "Mei Tanaka",
+          "email": "mei.tanaka@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-13T08:05:00.000Z",
+      "fromMe": false,
+      "text": "Moving today's Phase 2 review to tomorrow morning. Rachel's board prep took the afternoon slot. Same agenda.",
+      "listUnsubscribe": false,
+      "hasCalendarPart": false
+    }
+  ],
+  "expected": {
+    "type": "meeting",
+    "response_expectation": "none",
+    "status": "fyi",
+    "priority": "medium",
+    "action_items": [],
+    "meeting": null
+  }
+}

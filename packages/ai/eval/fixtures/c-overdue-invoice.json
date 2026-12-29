@@ -1,0 +1,54 @@
+{
+  "id": "c-overdue-invoice",
+  "source": "phase1",
+  "account": "consulting",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Invoice INV-2041 is past due",
+  "messages": [
+    {
+      "from": {
+        "name": "Verdant Foods Accounts Payable",
+        "email": "ap@verdantfoods.com"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex@morganadvisory.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-01T10:00:00.000Z",
+      "fromMe": false,
+      "text": "We've received invoice INV-2041. Payments are released within 5 business days of approval.",
+      "listUnsubscribe": false,
+      "hasCalendarPart": false
+    },
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex@morganadvisory.co"
+      },
+      "to": [
+        {
+          "name": "Verdant Foods Accounts Payable",
+          "email": "ap@verdantfoods.com"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-08T19:00:00.000Z",
+      "fromMe": true,
+      "text": "Hi, it's been a week and I haven't received the $8,750.00 payment for INV-2041. Could you check its approval status?",
+      "listUnsubscribe": false,
+      "hasCalendarPart": false
+    }
+  ],
+  "followUpDueAt": "2027-01-12T10:00:00.000Z",
+  "expected": {
+    "type": "receipt",
+    "response_expectation": "from_others",
+    "status": "follow_up_due",
+    "priority": "medium",
+    "action_items": [],
+    "meeting": null
+  }
+}

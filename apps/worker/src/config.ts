@@ -1,3 +1,4 @@
+import { loadAiConfig, type AiConfig } from "@clearbox/ai";
 import { parseKeyRing, type KeyRing } from "@clearbox/shared/crypto";
 import { z } from "zod";
 
@@ -21,6 +22,7 @@ const EnvSchema = z.object({
   GOOGLE_PUBSUB_TOPIC: optional,
   INITIAL_SYNC_DAYS: z.coerce.number().int().min(1).max(365).default(90),
   SEND_LATER_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(10).default(5),
+  BODY_CACHE_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(900),
 });
 
 export interface WorkerConfig {
@@ -34,6 +36,9 @@ export interface WorkerConfig {
   pubsubTopic?: string;
   initialSyncDays: number;
   sendLaterMaxAttempts: number;
+  bodyCacheTtlSeconds: number;
+  /** OpenAI settings; classification runs only when `ai.enabled`. */
+  ai: AiConfig;
 }
 
 /** Names invalid variables without echoing their values. */
@@ -58,5 +63,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): WorkerConfi
     pubsubTopic: e.GOOGLE_PUBSUB_TOPIC,
     initialSyncDays: e.INITIAL_SYNC_DAYS,
     sendLaterMaxAttempts: e.SEND_LATER_MAX_ATTEMPTS,
+    bodyCacheTtlSeconds: e.BODY_CACHE_TTL_SECONDS,
+    ai: loadAiConfig(source),
   };
 }

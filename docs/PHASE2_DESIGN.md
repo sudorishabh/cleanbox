@@ -1265,6 +1265,19 @@ Decisions made while building M2, within the plan above:
 - **Live updates use Server-Sent Events.** A new stream starts from the newest event id, so nothing sent while it opens is missed, and a reconnecting browser replays from `Last-Event-ID` (the stream keeps about 500 events for an hour). Each stream holds a Redis connection, so a user gets at most 5 at once. The web app coalesces a burst of events into one refetch.
 - **Push needs all three `GOOGLE_PUBSUB_*` values;** the API refuses to start with only some. A push is acknowledged even when its mailbox is unknown, so Pub/Sub stops retrying it, and repeated deliveries of one message are ignored for 10 minutes.
 
+### Milestone 4 notes
+
+- **The model sees only what signals can't sort.** Spam labels, list headers, invitations and receipt patterns decide first; a thread they decide is never sent to OpenAI. Without `OPENAI_API_KEY` nothing is queued and the app works as in Milestone 3.
+- **An answer is kept until the next message.** A stored verdict names the message it read (`classifiedMessageId`). Re-reading the thread from Gmail keeps it; a new message falls back to signals and queues the thread again. If a message arrives while the model is answering, the job discards the answer and runs again (at most 3 times).
+- **Bodies are read once per job.** The worker fetches the last two messages through the short-lived body cache (`BODY_CACHE_TTL_SECONDS`, 15 minutes by default) and sends the last message's own text, capped at 6,000 characters, plus a 300-character excerpt of the one before. Nothing from the body is stored.
+- **Status still comes from `detectStatus`.** The model answers who should reply; the status (Needs reply, Waiting, FYI) is computed from that and the thread's own facts, as for signals. Priority starts from the model's level and Clearbox adjusts it (due within 48 hours, a sender you often write to), keeping its own reasons first.
+- **Your choices win.** A type or priority you set is locked and the model's answer doesn't change it. Choosing a type saves a correction; the model sees your 20 most recent, and only yours.
+- **Unsure has one meaning:** the model's confidence is below `AI_UNSURE_THRESHOLD`, or it gave no usable answer (refusal, cut off, invalid). Such calls aren't retried in a loop. Rate limits, timeouts and server errors are retried with backoff; a bad key or a blocked request is not.
+- **The daily token cap is soft.** A user at `AI_DAILY_TOKEN_LIMIT_PER_USER` gets "Sorted without AI: today's AI limit is reached." on threads signals can't sort. No model is recorded, so the thread is queued again the next time it's read from Gmail (a new message or a resync); until then it shows Unsure with the one-click correction. The cap resets at midnight UTC. Usage is counted per user, day, feature and model in `ai_usage`, with token counts only.
+- **Backfill is paced and shown.** A first sync or resync queues its unsorted threads behind live mail (priority 10 against 1). The worker runs at most `AI_CLASSIFY_MAX_PER_MINUTE` calls overall and `AI_CLASSIFY_MAX_PER_MINUTE_PER_USER` per user, and pauses the queue for as long as an OpenAI 429 asks. Settings shows "Sorting with AI: x of y" from a Redis counter that expires after two days.
+- **No time zone or VIP list on the server yet.** Settings live in the browser, so the server reads dates in UTC and has no VIPs; the VIP priority bonus applies once settings move to the server. Storing a time zone is new user data and needs your approval.
+- **The eval uses 50 fictional threads:** 46 from the Phase 1 mock data and 4 written for spam and promotions. List headers and calendar parts are off in every fixture, so the model is tested on the text alone. The report keeps scores, latency, tokens and cost, never the model's wording, and runs only by hand (`pnpm --filter @clearbox/ai eval`), never in CI.
+
 ---
 
 ## 14. Milestones (as briefed; one branch each, merged when CI passes)

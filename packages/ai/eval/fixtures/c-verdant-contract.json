@@ -1,0 +1,43 @@
+{
+  "id": "c-verdant-contract",
+  "source": "phase1",
+  "account": "consulting",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Consulting agreement renewal: please sign by the 15th",
+  "messages": [
+    {
+      "from": {
+        "name": "Tom Becker",
+        "email": "tom.becker@verdantfoods.com"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex@morganadvisory.co"
+        }
+      ],
+      "cc": [
+        {
+          "name": "Sofia Marin",
+          "email": "sofia.marin@verdantfoods.com"
+        }
+      ],
+      "sentAt": "2027-01-11T09:00:00.000Z",
+      "fromMe": false,
+      "text": "Hi Alex,\n\nAttached is the renewed master services agreement for another 12 months. The day rate moves up 3% as discussed, and we've added a mutual 30-day termination clause. Please sign and return by the 15th, or flag anything you'd like to discuss.\n\nBest,\nTom",
+      "listUnsubscribe": false,
+      "hasCalendarPart": false
+    }
+  ],
+  "expected": {
+    "type": "task",
+    "response_expectation": "from_me",
+    "status": "needs_reply",
+    "priority": "high",
+    "action_items": [
+      "Review the MSA renewal",
+      "Sign and return by the 15th"
+    ],
+    "meeting": null
+  }
+}

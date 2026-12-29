@@ -57,12 +57,9 @@ export const apiEmailService: EmailService = {
     await apiFetch("/threads/restore", { method: "POST", body: JSON.stringify({ ids: snapshots.map((t) => t.id) }) });
   },
 
-  // Until AI feedback is stored (Milestone 4), a correction is an edit like any other.
-  async correctCategory(id, correction) {
-    const patch = correction.to.kind === "status" ? { status: correction.to.value } : { type: correction.to.value };
-    const [thread] = await apiEmailService.updateThreads([id], patch);
-    if (!thread) throw new ServiceError("That conversation isn't here any more.");
-    return thread;
+  // Applied like an edit, and kept as an example for this user's classifier.
+  correctCategory(id, correction) {
+    return apiFetch<Thread>(`/threads/${id}/correction`, { method: "POST", body: JSON.stringify(correction) });
   },
 
   // Plain-language search parsing is AI (Milestone 5); for now the text goes to Gmail's search.
@@ -78,6 +75,8 @@ export const apiEmailService: EmailService = {
     return { threadId: res.threadId ?? undefined, scheduledFor: res.scheduledFor, scheduledId: res.id };
   },
 
-  setActionItem: later("Action items"),
+  async setActionItem(threadId, itemId, done) {
+    await apiFetch(`/threads/${threadId}/action-items/${itemId}`, { method: "PATCH", body: JSON.stringify({ done }) });
+  },
   unsubscribe: later("Unsubscribing from Clearbox"),
 };

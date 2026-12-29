@@ -1,0 +1,35 @@
+{
+  "id": "x-gift-card-spam",
+  "source": "authored",
+  "account": "work",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Quick favor needed",
+  "messages": [
+    {
+      "from": {
+        "name": "Rachel Kim",
+        "email": "rachel.kim.ceo@outlook-mailbox.co"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-13T11:05:00.000Z",
+      "fromMe": false,
+      "text": "Alex, are you at your desk? I need you to pick up five $200 gift cards for a client thank-you today. Keep this between us for now and send me the codes as soon as you have them. I'm in meetings, so email only.",
+      "listUnsubscribe": false,
+      "hasCalendarPart": false
+    }
+  ],
+  "expected": {
+    "type": "spam",
+    "response_expectation": "none",
+    "status": "fyi",
+    "priority": "low",
+    "action_items": [],
+    "meeting": null
+  }
+}

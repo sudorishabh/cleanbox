@@ -1,6 +1,29 @@
-export { classifyThread, isFromMe, type Classification, type UserState } from "./classify";
+export {
+  adjustPriority,
+  classifyThread,
+  isFromMe,
+  LEVEL_SCORE,
+  levelOf,
+  type AiVerdict,
+  type Classification,
+  type UserState,
+} from "./classify";
+export {
+  aiProgress,
+  correctionsFor,
+  countBackfill,
+  countBackfillDone,
+  failClassifyJob,
+  forgetAiProgress,
+  recordUsage,
+  runClassifyJob,
+  tokensUsedToday,
+  type ClassifyDeps,
+  type ClassifyJob,
+  type ClassifyOutcome,
+} from "./ai";
 export { forgetBodies, getBodies, type BodyDeps } from "./bodies";
-export { saveThread, type SaveContext } from "./store";
+export { saveThread, verdictOf, type SaveContext } from "./store";
 export {
   markSyncFailed,
   refreshThreads,
@@ -26,7 +49,11 @@ export { failSyncJob, releaseSyncLock, runSyncJob, type SyncRunResult } from "./
 export {
   ACTION_ATTEMPTS,
   ACTION_JOB,
+  CLASSIFY_ATTEMPTS,
+  CLASSIFY_JOB,
+  classifyBackoff,
   createActionQueue,
+  createClassifyQueue,
   createSendQueue,
   createSyncQueue,
   isPermanentSyncError,
@@ -36,6 +63,7 @@ export {
   SYNC_PAGE_JOB,
   syncBackoff,
   type ActionQueue,
+  type ClassifyQueue,
   type SendQueue,
   type SyncQueue,
 } from "./queue";

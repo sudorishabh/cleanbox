@@ -1,0 +1,53 @@
+{
+  "id": "c-airline-refund",
+  "source": "phase1",
+  "account": "consulting",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Refund request: canceled flight SH 482",
+  "messages": [
+    {
+      "from": {
+        "name": "Alex Morgan",
+        "email": "alex@morganadvisory.co"
+      },
+      "to": [
+        {
+          "name": "SkyHarbor Airlines",
+          "email": "itinerary@skyharbor.com"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-05T18:00:00.000Z",
+      "fromMe": true,
+      "text": "Hello, flight SH 482 to the client site was canceled and I'd like a refund to my business card. Booking ref QX7P2L.",
+      "listUnsubscribe": false,
+      "hasCalendarPart": false
+    },
+    {
+      "from": {
+        "name": "SkyHarbor Airlines",
+        "email": "itinerary@skyharbor.com"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex@morganadvisory.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-06T09:00:00.000Z",
+      "fromMe": false,
+      "text": "Thank you. Your refund request (case 55120) has been received and will be processed within 7–10 business days.",
+      "listUnsubscribe": false,
+      "hasCalendarPart": false
+    }
+  ],
+  "expected": {
+    "type": "receipt",
+    "response_expectation": "none",
+    "status": "fyi",
+    "priority": "medium",
+    "action_items": [],
+    "meeting": null
+  }
+}

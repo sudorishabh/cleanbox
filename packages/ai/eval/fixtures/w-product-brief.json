@@ -1,0 +1,35 @@
+{
+  "id": "w-product-brief",
+  "source": "phase1",
+  "account": "work",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "The Product Brief #212: Pricing pages that convert",
+  "messages": [
+    {
+      "from": {
+        "name": "The Product Brief",
+        "email": "issue@productbrief.news"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex.morgan@northwindlabs.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-13T06:00:00.000Z",
+      "fromMe": false,
+      "text": "This week: why the best pricing pages show fewer plans, a teardown of three B2B onboarding flows, and five jobs worth applying for.",
+      "listUnsubscribe": false,
+      "hasCalendarPart": false
+    }
+  ],
+  "expected": {
+    "type": "newsletter",
+    "response_expectation": "none",
+    "status": "fyi",
+    "priority": null,
+    "action_items": [],
+    "meeting": null
+  }
+}

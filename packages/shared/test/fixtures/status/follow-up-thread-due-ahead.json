@@ -1,0 +1,23 @@
+{
+  "name": "follow-up-thread-due-ahead",
+  "rule": 6,
+  "description": "A per-thread follow-up date wins over the 3-day default",
+  "now": "2026-12-28T12:00:00Z",
+  "followUpDays": 3,
+  "responseExpectation": "from_others",
+  "thread": {
+    "inInbox": true,
+    "providerSpam": false,
+    "doneAt": null,
+    "snoozedUntil": null,
+    "statusOverride": null,
+    "followUpDueAt": "2026-12-28T17:00:00.000Z",
+    "messages": [
+      {
+        "fromMe": true,
+        "at": "2026-12-24T08:00:00.000Z"
+      }
+    ]
+  },
+  "expected": "waiting"
+}

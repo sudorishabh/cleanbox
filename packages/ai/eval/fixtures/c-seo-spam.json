@@ -1,0 +1,35 @@
+{
+  "id": "c-seo-spam",
+  "source": "phase1",
+  "account": "consulting",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Guaranteed #1 Google ranking in 30 days",
+  "messages": [
+    {
+      "from": {
+        "name": "Rank Boost Agency",
+        "email": "growth@rankboost-guaranteed.biz"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex@morganadvisory.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-12T02:30:00.000Z",
+      "fromMe": false,
+      "text": "We noticed your website isn't ranking. Our team guarantees page-one results in 30 days or your money back.",
+      "listUnsubscribe": false,
+      "hasCalendarPart": false
+    }
+  ],
+  "expected": {
+    "type": "spam",
+    "response_expectation": "none",
+    "status": "fyi",
+    "priority": "low",
+    "action_items": [],
+    "meeting": null
+  }
+}

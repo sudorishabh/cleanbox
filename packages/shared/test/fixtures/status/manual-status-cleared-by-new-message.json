@@ -1,0 +1,26 @@
+{
+  "name": "manual-status-cleared-by-new-message",
+  "rule": 3,
+  "description": "A message newer than the manual status",
+  "now": "2026-12-28T12:00:00Z",
+  "followUpDays": 3,
+  "responseExpectation": "from_me",
+  "thread": {
+    "inInbox": true,
+    "providerSpam": false,
+    "doneAt": null,
+    "snoozedUntil": null,
+    "statusOverride": {
+      "status": "fyi",
+      "setAt": "2026-12-28T07:00:00.000Z"
+    },
+    "followUpDueAt": null,
+    "messages": [
+      {
+        "fromMe": false,
+        "at": "2026-12-28T10:00:00.000Z"
+      }
+    ]
+  },
+  "expected": "needs_reply"
+}

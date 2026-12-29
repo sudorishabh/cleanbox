@@ -1,5 +1,35 @@
 /**
- * The only module that talks to OpenAI (design §5). Milestone 4 adds the LlmProvider
- * adapter here; it must build its client with `responsesOnlyFetch`.
+ * The only module that talks to OpenAI (design §5). Every client is built with
+ * `responsesOnlyFetch`, and every request is self-contained with `store: false`.
  */
+export { costOf, loadAiConfig, type AiConfig, type ModelPrice } from "./config";
+export {
+  createOpenAiProvider,
+  LlmError,
+  type AiFeature,
+  type LlmErrorCode,
+  type LlmProvider,
+  type LlmUsage,
+  type OpenAiOptions,
+  type StructuredRequest,
+  type StructuredResult,
+} from "./provider";
 export { ForbiddenOpenAiRequest, responsesOnlyFetch } from "./responses-only-fetch";
+export {
+  classifyWithAi,
+  CLASSIFY_MAX_OUTPUT_TOKENS,
+  type AiClassification,
+  type CallInfo,
+  type ClassifySettings,
+} from "./classify/classify";
+export {
+  buildEmailBlock,
+  buildUserContext,
+  domainOf,
+  ownText,
+  type ClassifyMessage,
+  type ClassifyThreadInput,
+  type CorrectionExample,
+  type UserContext,
+} from "./classify/input";
+export { CLASSIFY_PROMPT, CLASSIFY_PROMPT_WITH_EXAMPLES, type PromptVariant } from "./classify/prompt";

@@ -1,0 +1,35 @@
+{
+  "id": "c-domain-spam",
+  "source": "phase1",
+  "account": "consulting",
+  "now": "2027-01-13T18:00:00.000Z",
+  "subject": "Final notice: your domain expires today",
+  "messages": [
+    {
+      "from": {
+        "name": "Domain Services Center",
+        "email": "renewals@domain-registry-notice.net"
+      },
+      "to": [
+        {
+          "name": "Alex Morgan",
+          "email": "alex@morganadvisory.co"
+        }
+      ],
+      "cc": [],
+      "sentAt": "2027-01-13T04:10:00.000Z",
+      "fromMe": false,
+      "text": "Your domain morganadvisory.co will be released today. Pay the $49.99 renewal fee now to keep it.",
+      "listUnsubscribe": false,
+      "hasCalendarPart": false
+    }
+  ],
+  "expected": {
+    "type": "spam",
+    "response_expectation": "none",
+    "status": "fyi",
+    "priority": "low",
+    "action_items": [],
+    "meeting": null
+  }
+}
