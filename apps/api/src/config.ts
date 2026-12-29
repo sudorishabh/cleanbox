@@ -1,4 +1,5 @@
 import { loadAiConfig, type AiConfig } from "@clearbox/ai";
+import type { PushSettings } from "@clearbox/mail";
 import { parseKeyRing, type KeyRing } from "@clearbox/shared/crypto";
 import { z } from "zod";
 import type { SessionSecrets } from "./auth/sessions";
@@ -55,6 +56,10 @@ const EnvSchema = z.object({
   GOOGLE_PUBSUB_PUSH_AUDIENCE: optional,
   GOOGLE_PUBSUB_PUSH_SERVICE_ACCOUNT: optional,
 
+  // Outlook push: Graph posts change notifications here. Graph only calls public HTTPS
+  // addresses, so this stays empty locally and the worker's poll keeps mail current.
+  PUBLIC_WEBHOOK_BASE_URL: optional.refine((v) => v === undefined || /^https:\/\/[^/]+/.test(v), "PUBLIC_WEBHOOK_BASE_URL must be an https:// URL"),
+
   INITIAL_SYNC_DAYS: z.coerce.number().int().min(1).max(365).default(90),
   SEND_LATER_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(10).default(5),
   BODY_CACHE_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(900),
@@ -91,6 +96,8 @@ export interface Config {
   microsoft?: OAuthClient & { tenant: string };
   /** Gmail mailbox client; connecting Gmail is off without it. */
   googleMail?: OAuthClient;
+  /** Outlook push (Graph subscriptions); needs the Microsoft client and a public HTTPS origin. */
+  graphPush?: { webhookBaseUrl: string };
   /** Gmail push; the webhook and watches are off without it. */
   gmailPush?: { topic: string; audience: string; serviceAccount: string };
   initialSyncDays: number;
@@ -163,6 +170,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
       e.GOOGLE_PUBSUB_TOPIC && e.GOOGLE_PUBSUB_PUSH_AUDIENCE && e.GOOGLE_PUBSUB_PUSH_SERVICE_ACCOUNT
         ? { topic: e.GOOGLE_PUBSUB_TOPIC, audience: e.GOOGLE_PUBSUB_PUSH_AUDIENCE, serviceAccount: e.GOOGLE_PUBSUB_PUSH_SERVICE_ACCOUNT }
         : undefined,
+    graphPush: ms && e.PUBLIC_WEBHOOK_BASE_URL ? { webhookBaseUrl: e.PUBLIC_WEBHOOK_BASE_URL } : undefined,
     initialSyncDays: e.INITIAL_SYNC_DAYS,
     sendLaterMaxAttempts: e.SEND_LATER_MAX_ATTEMPTS,
     bodyCacheTtlSeconds: e.BODY_CACHE_TTL_SECONDS,
@@ -177,4 +185,9 @@ function parseTrustProxy(value: string | undefined): boolean | number | string[]
   if (/^\d+$/.test(value)) return Number(value);
   const list = value.split(",").map((v) => v.trim()).filter(Boolean);
   return list.length > 0 && list.every((v) => /^[\d.:a-fA-F]+(\/\d{1,3})?$/.test(v)) ? list : null;
+}
+
+/** Push settings for the mail package: which providers notify Clearbox, and where. */
+export function pushSettings(config: Pick<Config, "gmailPush" | "graphPush">): PushSettings {
+  return { gmailTopic: config.gmailPush?.topic, webhookBaseUrl: config.graphPush?.webhookBaseUrl };
 }

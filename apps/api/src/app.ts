@@ -117,7 +117,7 @@ export async function buildApp(deps: AppDeps, options: { logger?: boolean } = {}
       await v1.register(messageRoutes, { providers: mailProviders, sendQueue });
       await v1.register(notificationRoutes);
       await v1.register(eventRoutes);
-      await v1.register(webhookRoutes, { syncQueue, jwks: deps.pushJwks });
+      await v1.register(webhookRoutes, { syncQueue, providers: mailProviders, jwks: deps.pushJwks });
     },
     { prefix: "/v1" },
   );

@@ -5,6 +5,7 @@ import {
   forgetAiProgress,
   forgetBodies,
   mailboxContext,
+  pushProviders,
   startWatch,
   syncWindowDays,
   tokenColumns,
@@ -19,6 +20,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { v7 as uuidv7 } from "uuid";
 import { z } from "zod";
 import { auditUserRef } from "../auth/users";
+import { pushSettings } from "../config";
 import type { MailProviders } from "../mail/providers";
 import { HttpError } from "../plugins/errors";
 import { requireSession } from "../plugins/session";
@@ -151,14 +153,17 @@ export async function mailboxRoutes(
     await syncQueue.enqueue({ mailboxId: mailbox.id, kind: mailbox.lastSyncedAt ? kind : "initial", since: since.toISOString(), processed: 0 });
   }
 
-  /** With push set up, Gmail tells Clearbox about changes. Best effort: the poll covers any gap. */
+  const push = pushSettings(config);
+  const pushOn = (provider: Provider) => pushProviders(push).includes(provider);
+
+  /** With push set up, the provider tells Clearbox about changes. Best effort: the poll covers any gap. */
   async function watchMailbox(request: FastifyRequest, mailbox: MailboxRow) {
-    if (!config.gmailPush || mailbox.provider !== "gmail") return;
+    if (!pushOn(mailbox.provider)) return;
     const syncDeps = { db, redis, providers: opts.providers, tokenKeys: config.tokenKeys, contentKeys: config.contentKeys };
     try {
-      await startWatch(syncDeps, mailbox.id, { gmailTopic: config.gmailPush.topic });
+      await startWatch(syncDeps, mailbox.id, push);
     } catch (error) {
-      request.log.warn({ code: error instanceof ProviderError ? error.code : "unknown", mailboxId: mailbox.id }, "gmail watch failed");
+      request.log.warn({ code: error instanceof ProviderError ? error.code : "unknown", mailboxId: mailbox.id, provider: mailbox.provider }, "watch failed");
     }
   }
 
@@ -352,11 +357,11 @@ export async function mailboxRoutes(
     const provider = opts.providers[mailbox.provider];
     // Revoke first, so access ends even if something below fails. Best effort: it may already be revoked.
     if (provider) {
-      if (config.gmailPush && mailbox.syncState !== "disconnected") {
+      if (pushOn(mailbox.provider) && mailbox.syncState !== "disconnected") {
         try {
-          await provider.stopWatch(mailboxContext({ db, tokenKeys: config.tokenKeys, provider }, mailbox));
+          await provider.stopWatch(mailboxContext({ db, tokenKeys: config.tokenKeys, provider }, mailbox), mailbox.watchId ?? undefined);
         } catch (error) {
-          request.log.warn({ code: error instanceof ProviderError ? error.code : "unknown" }, "gmail watch stop failed");
+          request.log.warn({ code: error instanceof ProviderError ? error.code : "unknown", provider: mailbox.provider }, "watch stop failed");
         }
       }
       try {

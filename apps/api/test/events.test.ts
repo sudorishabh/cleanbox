@@ -1,5 +1,7 @@
 import { schema } from "@clearbox/db";
 import { publishEvent, tokenColumns, type SyncJob, type SyncQueue } from "@clearbox/mail";
+import type { MailProvider, WatchTarget } from "@clearbox/providers";
+import { sha256 } from "@clearbox/shared/crypto";
 import { exportJWK, generateKeyPair, SignJWT, createLocalJWKSet } from "jose";
 import { v7 as uuidv7 } from "uuid";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -145,5 +147,99 @@ describe.skipIf(!hasServices)("gmail push webhook (integration)", () => {
     const unsigned = await t.app.inject({ method: "POST", url: "/v1/webhooks/gmail", payload: body() });
     expect(unsigned.statusCode).toBe(401);
     expect(jobs).toEqual([]);
+  });
+});
+
+describe.skipIf(!hasServices)("graph push webhooks (integration)", () => {
+  const SECRET = "client-state-secret-0123456789abcdef";
+  let t: Awaited<ReturnType<typeof createTestApp>>;
+  const jobs: SyncJob[] = [];
+  const watches: { target: WatchTarget; current?: string }[] = [];
+  const syncQueue: SyncQueue = { enqueue: async (j) => void jobs.push(j), close: async () => {} };
+  const outlook = {
+    provider: "outlook",
+    async watch(_ctx: unknown, target: WatchTarget, current?: { watchId?: string }) {
+      watches.push({ target, current: current?.watchId });
+      return { watchId: current?.watchId ?? "sub-new", expiresAt: new Date(Date.now() + 6 * 86_400_000), renewed: Boolean(current?.watchId) };
+    },
+  } as unknown as MailProvider;
+  let mailboxId: string;
+
+  beforeAll(async () => {
+    t = await createTestApp({ PUBLIC_WEBHOOK_BASE_URL: "https://api.example.com" }, undefined, { syncQueue, mailProviders: { outlook } });
+  });
+  afterAll(() => t?.close());
+  beforeEach(async () => {
+    await t.db.delete(schema.users);
+    jobs.length = 0;
+    watches.length = 0;
+    const [user] = await t.db.insert(schema.users).values({ email: "alex@acme.com", emailVerified: true }).returning();
+    mailboxId = uuidv7();
+    await t.db.insert(schema.mailboxes).values({
+      id: mailboxId,
+      userId: user!.id,
+      provider: "outlook",
+      providerAccountId: "oid-1",
+      email: "alex@acme.com",
+      displayName: "Acme",
+      color: "blue",
+      syncState: "synced",
+      watchId: "sub-1",
+      watchSecretHash: sha256(SECRET),
+      ...tokenColumns(t.config.tokenKeys, mailboxId, { accessToken: "a", refreshToken: "r", expiresAt: new Date(Date.now() + 3_600_000), scopes: [] }),
+    });
+  });
+
+  const post = (url: string, value: object[]) => t.app.inject({ method: "POST", url, payload: { value } });
+  const change = (fields: Record<string, unknown> = {}) => ({
+    subscriptionId: "sub-1",
+    clientState: SECRET,
+    changeType: "created",
+    resource: "Users/x/Messages/y",
+    resourceData: { id: "y" },
+    ...fields,
+  });
+
+  it.each(["/v1/webhooks/graph", "/v1/webhooks/graph/lifecycle"])("echoes the validation token as plain text on %s", async (url) => {
+    const res = await t.app.inject({ method: "POST", url: `${url}?validationToken=Validation%3A%20Testing%20client%20application`, headers: { "content-type": "text/plain" } });
+    expect(res.statusCode).toBe(200);
+    expect(res.headers["content-type"]).toMatch(/^text\/plain/);
+    expect(res.body).toBe("Validation: Testing client application");
+  });
+
+  it("queues one changes sync per mailbox for notifications with the right client state", async () => {
+    expect((await post("/v1/webhooks/graph", [change(), change({ changeType: "updated" })])).statusCode).toBe(202);
+    expect(jobs).toEqual([{ mailboxId, kind: "changes", since: "", processed: 0 }]);
+  });
+
+  it("acknowledges and drops notifications it can't verify", async () => {
+    for (const value of [[change({ clientState: "guess" })], [change({ clientState: undefined })], [change({ subscriptionId: "sub-9" })]]) {
+      expect((await post("/v1/webhooks/graph", value)).statusCode).toBe(202);
+    }
+    expect((await t.app.inject({ method: "POST", url: "/v1/webhooks/graph", payload: { nonsense: true } })).statusCode).toBe(202);
+    expect(jobs).toEqual([]);
+  });
+
+  it("renews on reauthorizationRequired, syncs on missed, and ignores unverified events", async () => {
+    const lifecycle = (lifecycleEvent: string, clientState = SECRET) => post("/v1/webhooks/graph/lifecycle", [{ subscriptionId: "sub-1", clientState, lifecycleEvent }]);
+    expect((await lifecycle("reauthorizationRequired")).statusCode).toBe(202);
+    expect(watches).toMatchObject([{ current: "sub-1", target: { kind: "webhook", notificationUrl: "https://api.example.com/v1/webhooks/graph" } }]);
+    expect((await lifecycle("missed")).statusCode).toBe(202);
+    expect(jobs).toEqual([{ mailboxId, kind: "changes", since: "", processed: 0 }]);
+    expect((await lifecycle("subscriptionRemoved", "guess")).statusCode).toBe(202);
+    expect(watches).toHaveLength(1);
+  });
+});
+
+describe.skipIf(!hasServices)("graph push webhooks off", () => {
+  it("has no Graph routes without a public webhook address", async () => {
+    const t = await createTestApp();
+    try {
+      // Refused before routing (CSRF) or not found: either way nothing answers the handshake.
+      const res = await t.app.inject({ method: "POST", url: "/v1/webhooks/graph?validationToken=x" });
+      expect([403, 404]).toContain(res.statusCode);
+    } finally {
+      await t.close();
+    }
   });
 });
