@@ -64,7 +64,7 @@ export const apiEmailService: EmailService = {
   },
 
   // The model turns plain language into filter chips. Without AI, or if it can't answer,
-  // the text goes to Gmail's own search instead.
+  // the text goes to each mail provider's own search instead.
   async parseSearch(text) {
     const trimmed = text.trim();
     try {

@@ -22,7 +22,7 @@ function BriefingLater() {
     <section aria-label="Daily briefing" className="rounded-xl border border-dashed px-5 py-5 md:px-7 md:py-6">
       <h2 className="font-serif text-[28px] leading-tight tracking-tight md:text-[32px]">{format(new Date(), "EEEE, MMMM d")}.</h2>
       <p className="mt-3 max-w-[62ch] text-sm text-muted-foreground">
-        Your mail is sorted by what needs you, using Gmail&apos;s own signals. A written briefing of your day appears
+        Your mail is sorted by what needs you, using your mail provider&apos;s own signals. A written briefing of your day appears
         here once AI sorting is turned on.
       </p>
     </section>

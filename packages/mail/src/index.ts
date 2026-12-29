@@ -81,7 +81,17 @@ export {
   type SendRunResult,
 } from "./send";
 export { notify, type NotificationKind } from "./notifications";
-export { mailboxesToPoll, renewWatches, startWatch } from "./watch";
+export {
+  GRAPH_LIFECYCLE_PATH,
+  GRAPH_WEBHOOK_PATH,
+  graphNotificationMailbox,
+  mailboxesToPoll,
+  onGraphLifecycle,
+  pushProviders,
+  renewWatches,
+  startWatch,
+  type PushSettings,
+} from "./watch";
 export {
   AssistError,
   ASSIST_CACHE_TTL_SECONDS,

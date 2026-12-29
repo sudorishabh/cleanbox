@@ -1,6 +1,6 @@
-import { createHash } from "node:crypto";
 import { providerFetch } from "../http";
 import { buildRawMessage } from "../mime";
+import { mapLimit } from "../util";
 import { ProviderError, type MailAction, type MailProvider, type ProviderContext, type SentMessage, type TokenSet } from "../types";
 import { extractBody, toMessageMeta, type GmailMessage } from "./parse";
 
@@ -92,20 +92,6 @@ export interface GmailProviderOptions {
   fetch?: typeof fetch;
   /** Parallel requests when reading several messages' bodies. */
   concurrency?: number;
-}
-
-/** Runs `fn` over items with at most `limit` in flight, keeping order. */
-async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
-  const out = new Array<R>(items.length);
-  let next = 0;
-  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
-    while (next < items.length) {
-      const i = next++;
-      out[i] = await fn(items[i]!);
-    }
-  });
-  await Promise.all(workers);
-  return out;
 }
 
 /** The ID token came straight from Google's token endpoint over TLS, so its claims are read, not re-verified. */
@@ -250,7 +236,11 @@ export function createGmailProvider(options: GmailProviderOptions): MailProvider
         format: "full",
         fields: THREAD_FIELDS,
       });
-      return (res.messages ?? []).map(toMessageMeta).sort((a, b) => a.sentAt.getTime() - b.sentAt.getTime());
+      return (res.messages ?? [])
+        // A Send later draft sits in the thread until it goes out; it isn't a message yet.
+        .filter((m) => !m.labelIds?.includes("DRAFT"))
+        .map(toMessageMeta)
+        .sort((a, b) => a.sentAt.getTime() - b.sentAt.getTime());
     },
 
     async getBodies(ctx, ids) {
@@ -299,16 +289,24 @@ export function createGmailProvider(options: GmailProviderOptions): MailProvider
           if (!pageToken) return { kind: "changes", providerThreadIds: [...threads], nextCursor };
         }
       } catch (error) {
-        if (error instanceof ProviderError && error.code === "not-found") return { kind: "resync-required" };
+        if (error instanceof ProviderError && (error.code === "not-found" || error.code === "cursor-expired")) {
+          return { kind: "resync-required" };
+        }
         throw error;
       }
       // Too far behind to catch up change by change.
       return { kind: "resync-required" };
     },
 
-    async watch(ctx, topicName) {
-      const res = await api<{ historyId: string; expiration: string }>(ctx, "watch", "/watch", {}, { topicName, labelFilterBehavior: "INCLUDE", labelIds: ["INBOX", "SPAM", "UNREAD", "STARRED", "SENT"] });
-      return { cursor: res.historyId, expiresAt: new Date(Number(res.expiration)) };
+    async watch(ctx, target) {
+      if (target.kind !== "pubsub") throw new ProviderError("invalid-request", "gmail watch: needs a Pub/Sub topic");
+      // One watch per mailbox: calling again renews it.
+      const res = await api<{ historyId: string; expiration: string }>(ctx, "watch", "/watch", {}, {
+        topicName: target.topicName,
+        labelFilterBehavior: "INCLUDE",
+        labelIds: ["INBOX", "SPAM", "UNREAD", "STARRED", "SENT"],
+      });
+      return { expiresAt: new Date(Number(res.expiration)) };
     },
 
     async stopWatch(ctx) {
@@ -342,6 +340,3 @@ export function createGmailProvider(options: GmailProviderOptions): MailProvider
     },
   };
 }
-
-/** PKCE S256 challenge for a verifier. */
-export const pkceChallenge = (verifier: string) => createHash("sha256").update(verifier).digest("base64url");

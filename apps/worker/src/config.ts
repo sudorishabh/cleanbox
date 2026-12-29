@@ -1,4 +1,5 @@
 import { loadAiConfig, type AiConfig } from "@clearbox/ai";
+import type { PushSettings } from "@clearbox/mail";
 import { parseKeyRing, type KeyRing } from "@clearbox/shared/crypto";
 import { z } from "zod";
 
@@ -18,8 +19,14 @@ const EnvSchema = z.object({
   CONTENT_ENCRYPTION_ACTIVE_VERSION: z.coerce.number().int().positive(),
   GOOGLE_MAIL_CLIENT_ID: optional,
   GOOGLE_MAIL_CLIENT_SECRET: optional,
+  /** Outlook mailboxes, through the same Entra app as Microsoft sign-in. */
+  MS_CLIENT_ID: optional,
+  MS_CLIENT_SECRET: optional,
+  MS_TENANT: z.string().default("common"),
   /** Off until set: Gmail push through Pub/Sub. The one-minute poll runs either way. */
   GOOGLE_PUBSUB_TOPIC: optional,
+  /** Off until set: Outlook push through Graph subscriptions, renewed daily from here. */
+  PUBLIC_WEBHOOK_BASE_URL: optional.refine((v) => v === undefined || /^https:\/\/[^/]+/.test(v), "PUBLIC_WEBHOOK_BASE_URL must be an https:// URL"),
   INITIAL_SYNC_DAYS: z.coerce.number().int().min(1).max(365).default(90),
   SEND_LATER_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(10).default(5),
   BODY_CACHE_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(900),
@@ -33,7 +40,9 @@ export interface WorkerConfig {
   tokenKeys: KeyRing;
   contentKeys: KeyRing;
   googleMail?: { clientId: string; clientSecret: string };
-  pubsubTopic?: string;
+  microsoft?: { clientId: string; clientSecret: string; tenant: string };
+  /** Which providers notify Clearbox; the rest are only polled. */
+  push: PushSettings;
   initialSyncDays: number;
   sendLaterMaxAttempts: number;
   bodyCacheTtlSeconds: number;
@@ -60,7 +69,11 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): WorkerConfi
       e.GOOGLE_MAIL_CLIENT_ID && e.GOOGLE_MAIL_CLIENT_SECRET
         ? { clientId: e.GOOGLE_MAIL_CLIENT_ID, clientSecret: e.GOOGLE_MAIL_CLIENT_SECRET }
         : undefined,
-    pubsubTopic: e.GOOGLE_PUBSUB_TOPIC,
+    microsoft: e.MS_CLIENT_ID && e.MS_CLIENT_SECRET ? { clientId: e.MS_CLIENT_ID, clientSecret: e.MS_CLIENT_SECRET, tenant: e.MS_TENANT } : undefined,
+    push: {
+      gmailTopic: e.GOOGLE_PUBSUB_TOPIC,
+      webhookBaseUrl: e.MS_CLIENT_ID && e.MS_CLIENT_SECRET ? e.PUBLIC_WEBHOOK_BASE_URL : undefined,
+    },
     initialSyncDays: e.INITIAL_SYNC_DAYS,
     sendLaterMaxAttempts: e.SEND_LATER_MAX_ATTEMPTS,
     bodyCacheTtlSeconds: e.BODY_CACHE_TTL_SECONDS,

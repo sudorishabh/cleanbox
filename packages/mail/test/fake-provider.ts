@@ -57,7 +57,7 @@ export function fakeProvider(threads: Record<string, ProviderMessageMeta[]>, bod
     currentCursor: async () => "history-1",
     search: async () => [],
     getChanges: async () => state.changes,
-    watch: async () => ({ cursor: "history-1", expiresAt: new Date(Date.now() + 7 * 86_400_000) }),
+    watch: async () => ({ expiresAt: new Date(Date.now() + 7 * 86_400_000) }),
     stopWatch: async () => {},
     async applyActions(_ctx, threadId, actions) {
       calls.actions.push({ threadId, actions });

@@ -15,6 +15,7 @@ import {
   failSyncJob,
   mailboxesToPoll,
   overdueSends,
+  pushProviders,
   renewWatches,
   runActionJob,
   runClassifyJob,
@@ -28,7 +29,7 @@ import {
   type SyncJob,
   purgeBriefings,
 } from "@clearbox/mail";
-import { createGmailProvider } from "@clearbox/providers";
+import { createGmailProvider, createOutlookProvider } from "@clearbox/providers";
 import { MAINTENANCE_JOBS, QUEUES } from "@clearbox/shared";
 import { Queue, Worker } from "bullmq";
 import { Redis } from "ioredis";
@@ -47,9 +48,14 @@ const { db, close } = createDb(config.databaseUrl, { max: 10 });
 // BullMQ workers block on Redis, so they need maxRetriesPerRequest: null.
 const connection = new Redis(config.redisUrl, { maxRetriesPerRequest: null });
 
-const providers = config.googleMail ? { gmail: createGmailProvider(config.googleMail) } : {};
+const providers = {
+  ...(config.googleMail ? { gmail: createGmailProvider(config.googleMail) } : {}),
+  ...(config.microsoft ? { outlook: createOutlookProvider(config.microsoft) } : {}),
+};
 const canReachMail = Object.keys(providers).length > 0;
-if (!canReachMail) log.warn("GOOGLE_MAIL_CLIENT_ID is not set: Gmail mailboxes won't sync");
+if (!config.googleMail) log.warn("GOOGLE_MAIL_CLIENT_ID is not set: Gmail mailboxes won't sync");
+if (!config.microsoft) log.warn("MS_CLIENT_ID is not set: Outlook mailboxes won't sync");
+const pushOn = pushProviders(config.push).filter((p) => p in providers);
 const classifyQueue = createClassifyQueue(connection);
 // Without OPENAI_API_KEY, rules and signals sort everything and no thread is queued for AI.
 const llm = config.ai.enabled ? createOpenAiProvider({ apiKey: config.ai.apiKey!, project: config.ai.project }) : null;
@@ -92,7 +98,7 @@ if (canReachMail) {
 } else {
   await maintenanceQueue.removeJobScheduler(MAINTENANCE_JOBS.pollMailboxes);
 }
-if (canReachMail && config.pubsubTopic) {
+if (pushOn.length > 0) {
   await maintenanceQueue.upsertJobScheduler(
     MAINTENANCE_JOBS.renewWatches,
     { pattern: "30 4 * * *", tz: "UTC" },
@@ -127,7 +133,7 @@ const maintenance = new Worker(
         return counts;
       }
       case MAINTENANCE_JOBS.renewWatches: {
-        const counts = await renewWatches(syncDeps, config.pubsubTopic!);
+        const counts = await renewWatches(syncDeps, config.push);
         log.info({ job: job.name, ...counts }, "maintenance job done");
         return counts;
       }
@@ -224,7 +230,7 @@ log.info(
   {
     queues: [QUEUES.maintenance, QUEUES.sync, QUEUES.providerActions, QUEUES.send, ...(llm ? [QUEUES.classify] : [])],
     providers: Object.keys(providers),
-    push: Boolean(config.pubsubTopic),
+    push: pushOn,
     ai: llm ? { model: config.ai.fast.model, effort: config.ai.fast.effort } : false,
   },
   "worker started",

@@ -575,7 +575,7 @@ Free-text search (`ThreadFilter.query`) runs as a provider search (Gmail `q=`, G
 - Mutations: 120 a minute.
 - AI endpoints: 20 a minute.
 - Auth endpoints: 10 a minute per IP.
-- Webhooks: no per-user limit, but bodies are capped at 64 KB.
+- Webhooks: no per-user limit. Gmail bodies are capped at 64 KB; Graph bodies at 512 KB, since Graph batches up to 1,000 notifications in one post (Milestone 6 notes).
 
 ---
 
@@ -1287,6 +1287,19 @@ Decisions made while building M2, within the plan above:
 - **Search never touches SQL.** The model fills a fixed filter (statuses, types, priorities, account and label names, flags, local dates, sender, topic words); names are matched to the user's own ids afterwards and unknown ones dropped. Custom labels live in the browser, so the request names them. Parses are cached per user, query and day, the palette waits 600 ms after typing, and any failure falls back to Gmail's own search.
 - **Every on-demand call** checks the daily token limit first ("Daily AI limit reached." as a 429), is recorded in `ai_usage`, and is limited to 30 requests a minute per client address, like the other costly routes. A refusal or unusable answer is a 502 with a clear message, never retried in a loop; an OpenAI rate limit or outage is a 503 with `Retry-After`.
 - **The summary eval uses 30 fictional threads written for it** (the classification fixtures are mostly one short message): 3 to 7 messages each, 15 with a change of plan where only the final value counts, 3 to 5 key facts each. It compares the fast model with gpt-6.1-sol on key facts, the 70-word limit, terms not in the thread, latency and cost, and writes a blind side-by-side sheet whose picks the `--tally` command counts.
+
+### Milestone 6 notes
+
+- **One contract suite for both adapters.** `packages/providers/test/contract.test.ts` holds one mailbox in memory and serves it through a fake Gmail API and a fake Graph API. The same tests (listing, reading, bodies, search, changes, deletions, expired history, every action, send, reply, Send later, a deleted draft, push, and the 401, 429 and 5xx mappings) run against both adapters. No test calls a real provider. The suite found one Gmail bug: a Send later reply sat in its thread as if sent, because `threads.get` returns drafts. Gmail threads now leave drafts out.
+- **The adapter interface changed in three places.** `currentCursor` takes the start of the sync window. A change set can carry `removedMessageIds`, because Graph names only the message when one is deleted for good; sync re-reads the threads those messages were in. `watch` takes a Pub/Sub topic or a webhook, and returns the subscription id and whether an existing one was renewed. HTTP 410 and `syncStateNotFound` now map to `cursor-expired`.
+- **The Outlook cursor is one delta link per folder** (Inbox, Archive, Junk Email, Sent Items, Deleted Items), kept as JSON in `history_cursor`. The first delta round is filtered to mail received since the window start, so changes to older mail aren't followed. Graph also caps a filtered round at 5,000 messages. A move shows up as removed from one folder and added to another, so only ids that left every followed folder count as deleted. More than 20 pages behind means a resync.
+- **Ids are immutable** (`Prefer: IdType="ImmutableId"` on every call), so a message keeps its id when Done moves it to Archive or a draft is sent.
+- **Action details Outlook needed.** Done moves only the conversation's Inbox messages. Reopen moves everything but Sent Items, Drafts and Deleted Items back to the Inbox. Sent mail is never moved. Star flags the newest message (flagging every message would fill the person's To Do list); unstar clears every flag. Every action checks the current state first, so repeating one changes nothing.
+- **Sending goes through a draft.** Graph's `sendMail` returns no ids, so Send creates a draft (`createReply` on the message being answered, found by its Message-ID, so threading holds) and sends it. If the send call fails in a way that may have sent it (a network error or a 5xx), the draft is kept, not deleted: with immutable ids it could already be the sent message.
+- **The mailbox identity comes from `GET /me`** (its `id`, and `mail` or else `userPrincipalName`), using the token just issued. Granted scopes come back as full Graph URIs and are mapped to the short names. Microsoft rotates refresh tokens; the newest is stored.
+- **Disconnect can't revoke Outlook access.** Microsoft has no per-app revocation; `revokeSignInSessions` would sign the person out everywhere. Clearbox deletes its copy, and docs/setup/microsoft.md says where to remove the app.
+- **Push is optional and off locally.** With `PUBLIC_WEBHOOK_BASE_URL` set, each Outlook mailbox subscribes to `me/messages` for just under 7 days, with a random `clientState` of which only the SHA-256 hash is stored. The worker renews subscriptions ending within 2 days each night, and lifecycle events renew (`reauthorizationRequired`), recreate (`subscriptionRemoved`) or queue a delta read (`missed`). Notifications that fail the check get a 202 and are dropped, so Graph stops retrying. The Graph routes accept bodies up to 512 KB (a full batch of 1,000 notifications) and 600 posts a minute. The minute poll covers Outlook as it does Gmail.
+- **"Calendar" in M6 means invitations are recognized:** Outlook delivers them as `eventMessage`, which sets `hasCalendarPart`. Graph doesn't expose the raw `.ics`, so M7's RSVP and add-to-calendar use the Graph event, as §4's action mapping says, for both providers.
 
 ---
 

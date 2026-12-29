@@ -134,10 +134,15 @@ export function ProviderStep({
 
 // ---------- 3. Permissions ----------
 
-const PERMISSIONS = [
+/** Gmail files mail with labels, Outlook with folders. */
+const permissionsFor = (provider: Provider) => [
   { icon: Eye, title: "Read your email", why: "To sort it and write summaries." },
   { icon: Send, title: "Send email as you", why: "Only when you press Send or schedule a message." },
-  { icon: PenLine, title: "Manage drafts and labels", why: "To keep categories in step with your mailbox." },
+  {
+    icon: PenLine,
+    title: `Manage drafts and ${provider === "gmail" ? "labels" : "folders"}`,
+    why: "To keep categories in step with your mailbox.",
+  },
   { icon: CalendarClock, title: "See calendar invites", why: "To show meetings next to the emails they came from." },
 ];
 
@@ -161,7 +166,7 @@ export function PermissionStep({
         description={`${PROVIDER_COMPANY[provider]} will ask you to approve these permissions. You can revoke them any time.`}
       />
       <ul className="divide-y rounded-xl border bg-card">
-        {PERMISSIONS.map(({ icon: Icon, title, why }) => (
+        {permissionsFor(provider).map(({ icon: Icon, title, why }) => (
           <li key={title} className="flex gap-3 p-4">
             <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted">
               <Icon aria-hidden className="size-4" />
