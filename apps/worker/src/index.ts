@@ -42,12 +42,14 @@ import { createGmailProvider, createOutlookProvider } from "@clearbox/providers"
 import { MAINTENANCE_JOBS, QUEUES, TIMER_JOBS } from "@clearbox/shared";
 import { Queue, Worker } from "bullmq";
 import { Redis } from "ioredis";
+import type { Server } from "node:http";
 import pino from "pino";
 import { loadConfig } from "./config";
 import { createClassifyProcessor } from "./jobs/classify";
 import { pollMailboxes } from "./jobs/poll";
 import { createRetryingProcessor } from "./jobs/retrying";
 import { purgeExpiredSessions } from "./maintenance/purge-sessions";
+import { createWorkerMetrics } from "./metrics";
 import { createSyncProcessor } from "./sync/processor";
 
 const config = loadConfig();
@@ -288,9 +290,20 @@ if (llm) {
   });
 }
 
+// ---------- Metrics (only with METRICS_TOKEN) ----------
+const metricQueues = config.metrics ? Object.values(QUEUES).map((name) => new Queue(name, { connection })) : [];
+let metricsServer: Server | null = null;
+if (config.metrics) {
+  const m = createWorkerMetrics(metricQueues);
+  for (const w of [maintenance, timers, syncWorker, actionWorker, sendWorker, invitationWorker, exportWorker, classifyWorker]) if (w) m.track(w);
+  // A developer machine keeps the port to itself, as the API does.
+  metricsServer = await m.serve(config.metrics.port, config.metrics.token, config.env === "production" ? "0.0.0.0" : "127.0.0.1");
+}
+
 log.info(
   {
-    queues: [QUEUES.maintenance, QUEUES.timers, QUEUES.sync, QUEUES.providerActions, QUEUES.send, QUEUES.calendar, ...(llm ? [QUEUES.classify] : [])],
+    queues: [QUEUES.maintenance, QUEUES.timers, QUEUES.sync, QUEUES.providerActions, QUEUES.send, QUEUES.calendar, QUEUES.export, ...(llm ? [QUEUES.classify] : [])],
+    metrics: config.metrics ? { port: config.metrics.port } : false,
     providers: Object.keys(providers),
     push: pushOn,
     ai: llm ? { model: config.ai.fast.model, effort: config.ai.fast.effort } : false,
@@ -302,7 +315,8 @@ const shutdown = async (signal: string) => {
   log.info({ signal }, "shutting down");
   // close() waits for running jobs to finish.
   await Promise.all([maintenance.close(), timers.close(), syncWorker.close(), actionWorker.close(), sendWorker.close(), invitationWorker.close(), exportWorker.close(), classifyWorker?.close()]);
-  await Promise.all([maintenanceQueue.close(), timersQueue.close(), syncQueue.close(), sendQueue.close(), classifyQueue.close(), invitationQueue.close()]);
+  await Promise.all([maintenanceQueue.close(), timersQueue.close(), syncQueue.close(), sendQueue.close(), classifyQueue.close(), invitationQueue.close(), ...metricQueues.map((q) => q.close())]);
+  metricsServer?.close();
   await Promise.allSettled([close(), connection.quit()]);
   process.exit(0);
 };
