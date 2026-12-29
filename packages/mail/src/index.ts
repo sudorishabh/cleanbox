@@ -135,3 +135,4 @@ export {
   type AssistDeps,
 } from "./assist";
 export { validZone } from "./zone";
+export { forgetUser, type UserIds } from "./forget";
