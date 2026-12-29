@@ -1,4 +1,4 @@
-import { schema, type Database } from "@clearbox/db";
+import { schema } from "@clearbox/db";
 import { ProviderError, type Invitation, type InvitationDetails } from "@clearbox/providers";
 import { and, eq, isNotNull } from "drizzle-orm";
 import { publishEvent } from "./events";
