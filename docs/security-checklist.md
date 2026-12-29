@@ -90,5 +90,6 @@ Google, Microsoft or OpenAI.
 | --- | --- | --- |
 | Google brand verification, restricted-scope review and the CASA assessment | **You**, Later | Needed before anyone outside your test users can connect Gmail. The assessment is usually paid (design §8, item 2), so it waits on your go-ahead. The documents are drafted in `docs/verification/`. |
 | Microsoft publisher verification | **You**, Later | Free, and needs a Microsoft partner ID. |
+| A public homepage on your domain that says what Clearbox does and links to `/privacy` | Later | Google's brand verification needs one. `/` goes straight to sign-in today. I can build it once the domain is chosen. |
 | Privacy policy reviewed by a lawyer and published | **You**, Later | The draft is served at `/privacy`. Fill in the bracketed items. |
 | Hosting, HTTPS and the secret manager | **You**, Later | Comes with the hosting choice. |
