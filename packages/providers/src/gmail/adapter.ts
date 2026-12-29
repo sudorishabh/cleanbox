@@ -236,7 +236,11 @@ export function createGmailProvider(options: GmailProviderOptions): MailProvider
         format: "full",
         fields: THREAD_FIELDS,
       });
-      return (res.messages ?? []).map(toMessageMeta).sort((a, b) => a.sentAt.getTime() - b.sentAt.getTime());
+      return (res.messages ?? [])
+        // A Send later draft sits in the thread until it goes out; it isn't a message yet.
+        .filter((m) => !m.labelIds?.includes("DRAFT"))
+        .map(toMessageMeta)
+        .sort((a, b) => a.sentAt.getTime() - b.sentAt.getTime());
     },
 
     async getBodies(ctx, ids) {
