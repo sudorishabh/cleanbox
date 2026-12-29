@@ -6,12 +6,11 @@ import { Button } from "@/components/ui/button";
 import { PersonAvatar } from "@/components/common/person-avatar";
 import { EmptyState, ListSkeleton } from "@/components/common/states";
 import { TimeSince } from "@/components/common/time";
-import { replyDraft } from "@/lib/compose";
+import { useNudge } from "@/hooks/use-nudge";
 import type { FollowUp, Thread } from "@/lib/types";
-import { useUiStore } from "@/stores/ui-store";
 import { Section } from "./section";
 
-/** Overdue replies, each with an AI-drafted nudge one click away. */
+/** Overdue replies, each with a nudge one click away. */
 export function FollowUpsDue({
   followUps,
   threads,
@@ -21,7 +20,7 @@ export function FollowUpsDue({
   threads: Thread[];
   loading: boolean;
 }) {
-  const openComposer = useUiStore((s) => s.openComposer);
+  const { nudge, drafting } = useNudge();
   const due = followUps
     .filter((f) => f.state === "due")
     .map((f) => ({ followUp: f, thread: threads.find((t) => t.id === f.threadId) }))
@@ -47,18 +46,8 @@ export function FollowUpsDue({
                     {followUp.waitingOn.name} hasn&apos;t replied in <TimeSince iso={followUp.createdAt} />
                   </p>
                 </div>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() =>
-                    openComposer({
-                      ...replyDraft(thread, followUp.suggestedNudge ?? "", true),
-                      mode: "nudge",
-                      to: followUp.waitingOn.email,
-                    })
-                  }
-                >
-                  <Send /> Nudge
+                <Button size="sm" variant="outline" onClick={() => nudge(thread, followUp)} disabled={drafting === followUp.id}>
+                  <Send /> {drafting === followUp.id ? "Drafting…" : "Nudge"}
                 </Button>
               </li>
             ))}
