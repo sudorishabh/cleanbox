@@ -43,3 +43,6 @@ export const useSessionStore = create<SessionState>((set, get) => ({
     set({ user: null, status: "signed-out" });
   },
 }));
+
+/** True when the server runs AI features (it has an OpenAI key); always true in the demo. */
+export const useAiLive = () => useSessionStore((s) => Boolean(s.user?.features.ai));

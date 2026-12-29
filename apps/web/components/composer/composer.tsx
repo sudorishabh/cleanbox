@@ -21,7 +21,8 @@ import { AccountDot } from "@/components/common/account-dot";
 import { AiBadge } from "@/components/common/ai";
 import { Kbd } from "@/components/common/kbd";
 import { textToHtml } from "@/lib/text";
-import { AI_LIVE, aiService, emailService, FOLLOW_UPS_LIVE, SAMPLE_MAIL, type RewriteMode } from "@/services";
+import { aiService, emailService, FOLLOW_UPS_LIVE, SAMPLE_MAIL, type RewriteMode } from "@/services";
+import { useAiLive } from "@/stores/session-store";
 import { useHotkeys } from "@/hooks/use-hotkeys";
 import { useAccountStore } from "@/stores/account-store";
 import { useActivityStore } from "@/stores/activity-store";
@@ -76,6 +77,7 @@ function ComposerForm({ draft, onClose }: { draft: ComposerDraft; onClose: () =>
   const [remindDays, setRemindDays] = useState(String(defaultDays));
   const [aiDrafted, setAiDrafted] = useState(!!draft.aiDrafted);
   const [aiBusy, setAiBusy] = useState<RewriteMode | null>(null);
+  const aiLive = useAiLive();
   const [previousHtml, setPreviousHtml] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -309,7 +311,7 @@ function ComposerForm({ draft, onClose }: { draft: ComposerDraft; onClose: () =>
             </DropdownMenu>
           </div>
 
-          {AI_LIVE && (
+          {aiLive && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button type="button" variant="outline" disabled={!!aiBusy}>

@@ -40,6 +40,8 @@ export interface SessionUser {
   name: string | null;
   timezone: string;
   identities: SignInIdentity[];
+  /** What the server can run. Without an OpenAI key, `ai` is false and AI features are hidden. */
+  features: { ai: boolean };
 }
 
 export interface AuthService {
@@ -154,6 +156,10 @@ export type RewriteMode = "rewrite" | "shorten" | "formal" | "friendly" | "gramm
 
 export interface AiService {
   getBriefing(): Promise<DailyBriefing>;
+  /** A thread's summary, or null when it's too short to need one. */
+  getSummary(threadId: ID): Promise<string | null>;
+  /** Three one-tap replies to the last message. */
+  getSmartReplies(threadId: ID, tone: ReplyTone): Promise<[string, string, string]>;
   draftReply(threadId: ID, tone: ReplyTone): Promise<string>;
   rewrite(text: string, mode: RewriteMode): Promise<string>;
 }
