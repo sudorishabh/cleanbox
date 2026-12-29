@@ -13,6 +13,7 @@ import {
   failClassifyJob,
   failSendJob,
   failSyncJob,
+  fireDueTimers,
   mailboxesToPoll,
   overdueSends,
   pushProviders,
@@ -30,7 +31,7 @@ import {
   purgeBriefings,
 } from "@clearbox/mail";
 import { createGmailProvider, createOutlookProvider } from "@clearbox/providers";
-import { MAINTENANCE_JOBS, QUEUES } from "@clearbox/shared";
+import { MAINTENANCE_JOBS, QUEUES, TIMER_JOBS } from "@clearbox/shared";
 import { Queue, Worker } from "bullmq";
 import { Redis } from "ioredis";
 import pino from "pino";
@@ -147,6 +148,24 @@ maintenance.on("failed", (job, err) => {
   log.error({ job: job?.name, jobId: job?.id, type: err.name }, "job failed");
 });
 
+// ---------- Timers ----------
+// Snoozes, follow-ups and waits need no mail access, so they run whatever is configured.
+const timersQueue = new Queue(QUEUES.timers, { connection });
+await timersQueue.upsertJobScheduler(TIMER_JOBS.fireDueTimers, { every: 30_000 }, { name: TIMER_JOBS.fireDueTimers, opts: scheduled });
+const timers = new Worker(
+  QUEUES.timers,
+  async (job) => {
+    if (job.name !== TIMER_JOBS.fireDueTimers) throw new Error(`Unknown timer job: ${job.name}`);
+    const counts = await fireDueTimers({ db, redis: connection }, new Date());
+    if (counts.woken || counts.followUpsDue || counts.statusesChanged) log.info({ job: job.name, ...counts }, "timers fired");
+    return counts;
+  },
+  { connection, concurrency: 1 },
+);
+timers.on("failed", (job, err) => {
+  log.error({ job: job?.name, jobId: job?.id, type: err.name }, "job failed");
+});
+
 // ---------- Sync ----------
 const sync = createSyncProcessor({
   run: (job, token) => runSyncJob(syncDeps, job, token),
@@ -228,7 +247,7 @@ if (llm) {
 
 log.info(
   {
-    queues: [QUEUES.maintenance, QUEUES.sync, QUEUES.providerActions, QUEUES.send, ...(llm ? [QUEUES.classify] : [])],
+    queues: [QUEUES.maintenance, QUEUES.timers, QUEUES.sync, QUEUES.providerActions, QUEUES.send, ...(llm ? [QUEUES.classify] : [])],
     providers: Object.keys(providers),
     push: pushOn,
     ai: llm ? { model: config.ai.fast.model, effort: config.ai.fast.effort } : false,
@@ -239,8 +258,8 @@ log.info(
 const shutdown = async (signal: string) => {
   log.info({ signal }, "shutting down");
   // close() waits for running jobs to finish.
-  await Promise.all([maintenance.close(), syncWorker.close(), actionWorker.close(), sendWorker.close(), classifyWorker?.close()]);
-  await Promise.all([maintenanceQueue.close(), syncQueue.close(), sendQueue.close(), classifyQueue.close()]);
+  await Promise.all([maintenance.close(), timers.close(), syncWorker.close(), actionWorker.close(), sendWorker.close(), classifyWorker?.close()]);
+  await Promise.all([maintenanceQueue.close(), timersQueue.close(), syncQueue.close(), sendQueue.close(), classifyQueue.close()]);
   await Promise.allSettled([close(), connection.quit()]);
   process.exit(0);
 };

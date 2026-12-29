@@ -22,3 +22,11 @@ export const MAINTENANCE_JOBS = {
   /** Daily: deletes briefings older than a week (design §3). */
   purgeAiData: "purge-ai-data",
 } as const;
+
+export const TIMER_JOBS = {
+  /**
+   * Every 30 seconds: ends snoozes, makes follow-ups due and re-checks waits. Timers live in
+   * the database, so one sweep after a restart catches up on everything that came due.
+   */
+  fireDueTimers: "fire-due-timers",
+} as const;
