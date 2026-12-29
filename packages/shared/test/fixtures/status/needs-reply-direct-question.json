@@ -1,0 +1,23 @@
+{
+  "name": "needs-reply-direct-question",
+  "rule": 4,
+  "description": "Someone else asks the user a question",
+  "now": "2026-12-28T12:00:00Z",
+  "followUpDays": 3,
+  "responseExpectation": "from_me",
+  "thread": {
+    "inInbox": true,
+    "providerSpam": false,
+    "doneAt": null,
+    "snoozedUntil": null,
+    "statusOverride": null,
+    "followUpDueAt": null,
+    "messages": [
+      {
+        "fromMe": false,
+        "at": "2026-12-27T06:00:00.000Z"
+      }
+    ]
+  },
+  "expected": "needs_reply"
+}

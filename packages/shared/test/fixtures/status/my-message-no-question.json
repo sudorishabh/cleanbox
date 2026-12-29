@@ -1,0 +1,27 @@
+{
+  "name": "my-message-no-question",
+  "rule": 7,
+  "description": "My own message that asks nothing",
+  "now": "2026-12-28T12:00:00Z",
+  "followUpDays": 3,
+  "responseExpectation": "none",
+  "thread": {
+    "inInbox": true,
+    "providerSpam": false,
+    "doneAt": null,
+    "snoozedUntil": null,
+    "statusOverride": null,
+    "followUpDueAt": null,
+    "messages": [
+      {
+        "fromMe": false,
+        "at": "2026-12-26T20:00:00.000Z"
+      },
+      {
+        "fromMe": true,
+        "at": "2026-12-27T06:00:00.000Z"
+      }
+    ]
+  },
+  "expected": "fyi"
+}

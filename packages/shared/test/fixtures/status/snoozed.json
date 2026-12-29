@@ -1,0 +1,23 @@
+{
+  "name": "snoozed",
+  "rule": 2,
+  "description": "Snoozed until tomorrow",
+  "now": "2026-12-28T12:00:00Z",
+  "followUpDays": 3,
+  "responseExpectation": "from_me",
+  "thread": {
+    "inInbox": true,
+    "providerSpam": false,
+    "doneAt": null,
+    "snoozedUntil": "2026-12-29T08:00:00.000Z",
+    "statusOverride": null,
+    "followUpDueAt": null,
+    "messages": [
+      {
+        "fromMe": false,
+        "at": "2026-12-27T06:00:00.000Z"
+      }
+    ]
+  },
+  "expected": "reminder"
+}

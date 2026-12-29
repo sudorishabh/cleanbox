@@ -1,0 +1,23 @@
+{
+  "name": "follow-up-custom-days",
+  "rule": 5,
+  "description": "A 1-day follow-up setting",
+  "now": "2026-12-28T12:00:00Z",
+  "followUpDays": 1,
+  "responseExpectation": "from_others",
+  "thread": {
+    "inInbox": true,
+    "providerSpam": false,
+    "doneAt": null,
+    "snoozedUntil": null,
+    "statusOverride": null,
+    "followUpDueAt": null,
+    "messages": [
+      {
+        "fromMe": true,
+        "at": "2026-12-27T06:00:00.000Z"
+      }
+    ]
+  },
+  "expected": "follow_up_due"
+}
