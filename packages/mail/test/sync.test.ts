@@ -285,6 +285,24 @@ describe.skipIf(!url)("mail sync (integration)", () => {
       expect(await statusOf("t1")).toMatchObject({ status: "needs_reply", inInbox: true, doneAt: null });
     });
 
+    it("re-reads the threads of messages Outlook says were deleted for good", async () => {
+      const threads: Record<string, ReturnType<typeof meta>[]> = {
+        t1: [meta({ providerThreadId: "t1", providerMessageId: "a1", sentAt: hoursAgo(5) }), meta({ providerThreadId: "t1", providerMessageId: "a2" })],
+        t2: [meta({ providerThreadId: "t2", providerMessageId: "b1" })],
+      };
+      const fake = await firstSync(threads);
+      threads.t1 = [threads.t1![0]!];
+      delete threads.t2;
+      fake.state.changes = { kind: "changes", providerThreadIds: [], removedMessageIds: ["a2", "b1", "unknown"], nextCursor: "h2" };
+      await syncPage(withRedis(fake.provider), changesJob());
+      const rows = await db()
+        .select({ thread: schema.threads.providerThreadId, message: schema.messages.providerMessageId })
+        .from(schema.messages)
+        .innerJoin(schema.threads, eq(schema.messages.threadId, schema.threads.id));
+      expect(rows).toEqual([{ thread: "t1", message: "a1" }]);
+      expect(await db().select().from(schema.threads)).toHaveLength(1);
+    });
+
     it("leaves alone a thread with an edit still on its way to Gmail", async () => {
       const threads = { t1: [meta({ providerThreadId: "t1" })] };
       const fake = await firstSync(threads);

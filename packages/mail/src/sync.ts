@@ -2,7 +2,7 @@ import { schema, type Database } from "@clearbox/db";
 import { ProviderError, type MailProvider, type ProviderContext } from "@clearbox/providers";
 import type { Provider } from "@clearbox/shared";
 import type { KeyRing } from "@clearbox/shared/crypto";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import type { Redis } from "ioredis";
 import { publishEvent } from "./events";
 import { pendingAmong } from "./pending";
@@ -11,7 +11,7 @@ import { mailboxContext, type MailboxRow } from "./tokens";
 
 export interface SyncDeps {
   db: Database;
-  /** By mailbox provider; Outlook joins in Milestone 6. */
+  /** By mailbox provider. */
   providers: Partial<Record<Provider, MailProvider>>;
   tokenKeys: KeyRing;
   contentKeys: KeyRing;
@@ -221,7 +221,8 @@ export async function syncChanges(deps: SyncDeps, mailboxId: string): Promise<Sy
 
   const changes = await provider.getChanges(ctx, mailbox.historyCursor);
   if (changes.kind === "resync-required") return { resync: true };
-  await readThreads(deps, mailbox, provider, ctx, changes.providerThreadIds, now);
+  const removedFrom = await threadsOfMessages(deps.db, mailbox.id, changes.removedMessageIds ?? []);
+  await readThreads(deps, mailbox, provider, ctx, [...new Set([...changes.providerThreadIds, ...removedFrom])], now);
 
   const recovering = mailbox.syncState !== "synced";
   if (recovering) {
@@ -239,6 +240,20 @@ export async function syncChanges(deps: SyncDeps, mailboxId: string): Promise<Sy
       .where(eq(schema.mailboxes.id, mailbox.id));
   }
   return { done: true };
+}
+
+/**
+ * The provider threads that messages deleted at the provider belonged to. Graph names only
+ * the message; re-reading its thread drops it, or the whole thread if it was the last.
+ */
+async function threadsOfMessages(db: Database, mailboxId: string, providerMessageIds: string[]): Promise<string[]> {
+  if (providerMessageIds.length === 0) return [];
+  const rows = await db
+    .selectDistinct({ providerThreadId: schema.threads.providerThreadId })
+    .from(schema.messages)
+    .innerJoin(schema.threads, eq(schema.messages.threadId, schema.threads.id))
+    .where(and(eq(schema.threads.mailboxId, mailboxId), inArray(schema.messages.providerMessageId, providerMessageIds)));
+  return rows.map((r) => r.providerThreadId);
 }
 
 /** After the last retry: the mailbox shows an error the user can act on. Auth problems were already handled. */
