@@ -46,3 +46,26 @@ export function detectStatus(input: StatusInput): ActionStatus {
   }
   return "fyi";
 }
+
+/**
+ * When the status will next change by itself with nothing else happening: the end of a
+ * snooze, or the moment a wait becomes "follow up due". Null when only a new message or a
+ * user action can change it. The timer sweep re-checks the thread at this time.
+ */
+export function nextStatusChangeAt(input: StatusInput): Date | null {
+  const now = input.now.getTime();
+  const last = input.lastMessageAt.getTime();
+  const doneSinceLastMessage = input.doneAt !== null && input.doneAt.getTime() >= last;
+  if (doneSinceLastMessage || !input.inInbox || input.providerSpam) return null;
+  if (input.snoozedUntil && input.snoozedUntil.getTime() > now) return input.snoozedUntil;
+
+  const override = input.userStatusOverride;
+  if (override && override.setAt.getTime() >= last) return null;
+
+  if (input.lastMessageFromMe && input.responseExpectation === "from_others") {
+    const due = input.followUpDueAt?.getTime() ?? last + input.followUpDays * DAY_MS;
+    // detectStatus calls it due once now is past `due`.
+    return due >= now ? new Date(due + 1) : null;
+  }
+  return null;
+}
