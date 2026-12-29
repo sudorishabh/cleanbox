@@ -20,6 +20,7 @@ import { mailboxRoutes } from "./routes/mailboxes";
 import { threadRoutes } from "./routes/threads";
 import { messageRoutes } from "./routes/messages";
 import { followUpRoutes } from "./routes/follow-ups";
+import { meetingRoutes } from "./routes/meetings";
 import { notificationRoutes } from "./routes/notifications";
 import { eventRoutes } from "./routes/events";
 import { webhookRoutes } from "./routes/webhooks";
@@ -118,6 +119,7 @@ export async function buildApp(deps: AppDeps, options: { logger?: boolean } = {}
       await v1.register(messageRoutes, { providers: mailProviders, sendQueue });
       await v1.register(notificationRoutes);
       await v1.register(followUpRoutes);
+      await v1.register(meetingRoutes, { providers: mailProviders });
       await v1.register(eventRoutes);
       await v1.register(webhookRoutes, { syncQueue, providers: mailProviders, jwks: deps.pushJwks });
     },
